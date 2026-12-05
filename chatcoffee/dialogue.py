@@ -157,7 +157,7 @@ def sanitize_state(raw: Optional[dict]) -> dict:
     return state
 
 
-def refresh_order(state: dict) -> List[str]:
+def refresh_order(state: dict, priority_slot: Optional[str] = None) -> List[str]:
     """Resolve the order to a real KB item; return slots that had to change."""
     order = state["order"]
     if not order.get("family"):
@@ -170,7 +170,8 @@ def refresh_order(state: dict) -> List[str]:
             forced_temp = ["temperature"]
         order["temperature"] = fam.options["temperature"][0]
     row, changed = KB.resolve_variant(order["family"], order.get("temperature"), order.get("milk_type"),
-                                      order.get("sweetness_level"), state.get("_hint", ""))
+                                      order.get("sweetness_level"), state.get("_hint", ""),
+                                      priority_slot=priority_slot)
     changed = forced_temp + changed
     if row is None:
         return []
@@ -871,6 +872,7 @@ def apply_action(state: dict, action: str, payload: dict) -> Tuple[dict, List[nl
     if locked and action not in ("pay",):
         return state, notices
     order = state["order"]
+    priority_slot = None
     if action == "select_item":
         row = KB.by_id.get(str(payload.get("item_id")))
         if row:
@@ -894,6 +896,7 @@ def apply_action(state: dict, action: str, payload: dict) -> Tuple[dict, List[nl
                    "milk_type": ("Condensed Milk", "Evaporated Milk", "None")}
         if order.get("family") and slot in allowed and value in allowed[slot]:
             order[slot] = value
+            priority_slot = slot
     elif action == "set_quantity":
         try:
             order["quantity"] = max(1, min(config.MAX_CUPS_PER_ORDER, int(payload.get("quantity"))))
@@ -921,7 +924,7 @@ def apply_action(state: dict, action: str, payload: dict) -> Tuple[dict, List[nl
             state["prep"] = {"started_at": now_ms(), "duration_s": config.PREPARATION_SECONDS}
             update_status(state)
         return state, notices
-    changed = refresh_order(state)
+    changed = refresh_order(state, priority_slot=priority_slot)
     if changed and order.get("family_name"):
         notices.append(nlg.render("adjusted", family=state["order"]["family_name"], slots=nlg.join_labels(changed)))
     if state["status"] == "AWAITING_PAYMENT" and action in ("select_item", "select_family", "set", "set_quantity"):

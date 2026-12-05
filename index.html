@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/kiosk.css?v=21" />
+  <link rel="stylesheet" href="/static/css/kiosk.css?v=22" />
   <link rel="stylesheet" href="/static/css/mochi-welcome.css?v=4" />
 </head>
 <body>
@@ -320,21 +320,11 @@
                     <ellipse cx="55" cy="14" rx="41" ry="4.5" fill="none" stroke="currentColor" class="glass-stroke" stroke-width="2.2"></ellipse>
                   </svg>
                   <div class="slider-col">
-                    <div class="slider-wrap">
-                      <div class="slider-track">
-                        <span class="slider-tick" style="left: 12.5%;"></span>
-                        <span class="slider-tick" style="left: 37.5%;"></span>
-                        <span class="slider-tick" style="left: 62.5%;"></span>
-                        <span class="slider-tick" style="left: 87.5%;"></span>
-                        <div id="sugarSliderKnob" class="slider-knob" style="left: 62.5%;"></div>
-                      </div>
-                      <input id="sugarRangeInput" type="range" min="0" max="3" step="1" value="2" aria-label="Sugar level" class="slider-input" />
-                    </div>
-                    <div class="slider-labels slider-labels--4" data-slot="sweetness_level">
-                      <button type="button" data-idx="0" data-value="Extra Sugar" data-i18n="sweet_extra">Extra sweet</button>
-                      <button type="button" data-idx="1" data-value="Normal" data-i18n="sweet_normal">Normal</button>
-                      <button type="button" data-idx="2" data-value="Less Sugar" data-i18n="sweet_less">Less sugar</button>
-                      <button type="button" data-idx="3" data-value="Zero Sugar" data-i18n="sweet_zero">No sugar</button>
+                    <div class="seg seg--4 seg--compact" role="group" aria-label="Sugar level" data-slot="sweetness_level">
+                      <button type="button" data-value="Extra Sugar" data-i18n="sweet_extra">Extra sweet</button>
+                      <button type="button" data-value="Normal" data-i18n="sweet_normal">Normal</button>
+                      <button type="button" data-value="Less Sugar" data-i18n="sweet_less">Less sugar</button>
+                      <button type="button" data-value="Zero Sugar" data-i18n="sweet_zero">No sugar</button>
                     </div>
                   </div>
                 </div>
@@ -361,53 +351,27 @@
                     <ellipse cx="55" cy="18" rx="41" ry="4.5" fill="none" stroke="currentColor" class="glass-stroke" stroke-width="2"></ellipse>
                   </svg>
                   <div class="slider-col slider-col--stack">
-                    <!-- Ice Slider (when Iced) -->
+                    <!-- Ice Bar (when Iced) -->
                     <div id="iceSliderBlock" class="slider-block">
-                      <div class="slider-wrap">
-                        <div class="slider-track">
-                          <span class="slider-tick" style="left: 16.5%;"></span>
-                          <span class="slider-tick" style="left: 50%;"></span>
-                          <span class="slider-tick" style="left: 83.5%;"></span>
-                          <div id="iceSliderKnob" class="slider-knob" style="left: 50%;"></div>
-                        </div>
-                        <input id="iceRangeInput" type="range" min="0" max="2" step="1" value="1" aria-label="Ice level" class="slider-input" />
-                      </div>
-                      <div class="slider-labels slider-labels--3" data-slot="ice_level" data-when="Iced">
-                        <button type="button" data-idx="0" data-value="Normal Ice" data-i18n="ice_normal">Normal ice</button>
-                        <button type="button" data-idx="1" data-value="Less Ice" data-i18n="ice_less">Less ice</button>
-                        <button type="button" data-idx="2" data-value="No Ice" data-i18n="ice_none">No ice</button>
+                      <div class="seg seg--3 seg--compact" role="group" aria-label="Ice level" data-slot="ice_level" data-when="Iced">
+                        <button type="button" data-value="Normal Ice" data-i18n="ice_normal">Normal ice</button>
+                        <button type="button" data-value="Less Ice" data-i18n="ice_less">Less ice</button>
+                        <button type="button" data-value="No Ice" data-i18n="ice_none">No ice</button>
                       </div>
                     </div>
-                    <!-- Temp Detail Slider (when Hot) -->
+                    <!-- Temp Detail Bar (when Hot) -->
                     <div id="tempDetailBlock" class="slider-block" hidden>
-                      <div class="slider-wrap">
-                        <div class="slider-track">
-                          <span class="slider-tick" style="left: 25%;"></span>
-                          <span class="slider-tick" style="left: 75%;"></span>
-                          <div id="tempDetailKnob" class="slider-knob" style="left: 25%;"></div>
-                        </div>
-                        <input id="tempDetailRangeInput" type="range" min="0" max="1" step="1" value="0" aria-label="Serving warmth" class="slider-input" />
-                      </div>
-                      <div class="slider-labels slider-labels--2" data-slot="temp_detail" data-when="Hot">
-                        <button type="button" data-idx="0" data-value="Hot" data-i18n="temp_hot">Hot</button>
-                        <button type="button" data-idx="1" data-value="Warm" data-i18n="temp_warm">Warm</button>
+                      <div class="seg seg--2 seg--compact" role="group" aria-label="Serving warmth" data-slot="temp_detail" data-when="Hot">
+                        <button type="button" data-value="Hot" data-i18n="temp_hot">Hot</button>
+                        <button type="button" data-value="Warm" data-i18n="temp_warm">Warm</button>
                       </div>
                     </div>
-                    <!-- Milk Type Slider -->
+                    <!-- Milk Type Bar -->
                     <div class="slider-block">
-                      <div class="slider-wrap">
-                        <div class="slider-track">
-                          <span class="slider-tick" style="left: 16.5%;"></span>
-                          <span class="slider-tick" style="left: 50%;"></span>
-                          <span class="slider-tick" style="left: 83.5%;"></span>
-                          <div id="milkSliderKnob" class="slider-knob" style="left: 50%;"></div>
-                        </div>
-                        <input id="milkRangeInput" type="range" min="0" max="2" step="1" value="1" aria-label="Milk type" class="slider-input" />
-                      </div>
-                      <div class="slider-labels slider-labels--3" data-slot="milk_type">
-                        <button type="button" data-idx="0" data-value="Condensed Milk" data-i18n="milk_condensed">Condensed</button>
-                        <button type="button" data-idx="1" data-value="Evaporated Milk" data-i18n="milk_evaporated">Evaporated</button>
-                        <button type="button" data-idx="2" data-value="None" data-i18n="milk_none">No milk</button>
+                      <div class="seg seg--3 seg--compact" role="group" aria-label="Milk type" data-slot="milk_type">
+                        <button type="button" data-value="Condensed Milk" data-i18n="milk_condensed">Condensed</button>
+                        <button type="button" data-value="Evaporated Milk" data-i18n="milk_evaporated">Evaporated</button>
+                        <button type="button" data-value="None" data-i18n="milk_none">No milk</button>
                       </div>
                     </div>
                   </div>
@@ -737,6 +701,6 @@
   <script src="/static/js/voice.js?v=16"></script>
   <script src="/static/js/mochi.js?v=5"></script>
   <script src="/static/js/mochi-welcome.js?v=5"></script>
-  <script src="/static/js/app.js?v=23"></script>
+  <script src="/static/js/app.js?v=24"></script>
 </body>
 </html>

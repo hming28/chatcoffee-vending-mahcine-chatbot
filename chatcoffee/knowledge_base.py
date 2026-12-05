@@ -207,7 +207,8 @@ class KnowledgeBase:
 
     # --------------------------------------------------------------- resolving
     def resolve_variant(self, family: str, temperature: Optional[str], milk: Optional[str],
-                        sweetness: Optional[str], hint_text: str = "") -> Tuple[Optional[dict], List[str]]:
+                        sweetness: Optional[str], hint_text: str = "",
+                        priority_slot: Optional[str] = None) -> Tuple[Optional[dict], List[str]]:
         """Return the KB row closest to the requested options and the list of
         requested options that had to change because that combination does not exist."""
         fam = self.families.get(family)
@@ -215,6 +216,8 @@ class KnowledgeBase:
             return None, []
         want = {"temperature": temperature, "milk_type": milk, "sweetness_level": sweetness}
         weights = {"temperature": 100, "milk_type": 10, "sweetness_level": 1}
+        if priority_slot in weights:
+            weights[priority_slot] = 1000
         hint_low = f" {hint_text.lower()} "
         prefer_no_milk = (not want["milk_type"] and " kosong " in hint_low
                           and not re.search(r"\b(?:c|evaporated|susu cair)\b|淡奶", hint_low))

@@ -283,16 +283,11 @@
   }
 
   const SUGAR_STOPS = {
-    "Extra Sugar": { idx: 0, left: "12.5%", path: "M22 76 Q55 56 88 76 L83 128 Q82 131 76 131 L34 131 Q28 131 27 128 Z" },
-    Normal:        { idx: 1, left: "37.5%", path: "M24 94 Q55 76 86 94 L83 128 Q82 131 76 131 L34 131 Q28 131 27 128 Z" },
-    "Less Sugar":  { idx: 2, left: "62.5%", path: "M27 112 Q55 96 83 112 L81 128 Q80 131 76 131 L34 131 Q30 131 29 128 Z" },
-    "Zero Sugar":  { idx: 3, left: "87.5%", path: "M30 130 Q55 130 80 130 L80 131 L30 131 Z" },
+    "Extra Sugar": { path: "M22 76 Q55 56 88 76 L83 128 Q82 131 76 131 L34 131 Q28 131 27 128 Z" },
+    Normal:        { path: "M24 94 Q55 76 86 94 L83 128 Q82 131 76 131 L34 131 Q28 131 27 128 Z" },
+    "Less Sugar":  { path: "M27 112 Q55 96 83 112 L81 128 Q80 131 76 131 L34 131 Q30 131 29 128 Z" },
+    "Zero Sugar":  { path: "M30 130 Q55 130 80 130 L80 131 L30 131 Z" },
   };
-  const ICE_STOPS = { "Normal Ice": 0, "Less Ice": 1, "No Ice": 2 };
-  const TEMP_DETAIL_STOPS = { Hot: 0, Warm: 1 };
-  const MILK_STOPS = { "Condensed Milk": 0, "Evaporated Milk": 1, None: 2 };
-  const TRI_LEFT = ["16.5%", "50%", "83.5%"];
-  const BI_LEFT = ["25%", "75%"];
 
   function renderDetail() {
     const o = store.state && store.state.order;
@@ -332,36 +327,25 @@
       });
     });
 
-    // Sugar visual glass & slider
+    // Sugar visual glass
     const sugarInfo = SUGAR_STOPS[o.sweetness_level] || SUGAR_STOPS.Normal;
-    $("#sugarRangeInput").value = String(sugarInfo.idx);
-    $("#sugarSliderKnob").style.left = sugarInfo.left;
     $("#sugarValueBadge").textContent = slotLabel(o.sweetness_level) || "—";
     $("#sugarFillPath").setAttribute("d", sugarInfo.path);
 
-    // Ice / Warmth & Milk visual glass & sliders
+    // Ice / Warmth & Milk visual glass
     $("#iceMilkTitle").textContent = iced ? t("opt_ice_milk") : t("opt_warmth_milk");
     $("#svgHotSteam").setAttribute("opacity", iced ? "0" : "1");
     if (iced) {
-      const iIdx = ICE_STOPS[o.ice_level] != null ? ICE_STOPS[o.ice_level] : 0;
-      $("#iceRangeInput").value = String(iIdx);
-      $("#iceSliderKnob").style.left = TRI_LEFT[iIdx];
       const iceCount = o.ice_level === "Normal Ice" ? 3 : o.ice_level === "Less Ice" ? 1 : 0;
       $("#svgIceCube1").setAttribute("opacity", iceCount >= 1 ? "1" : "0");
       $("#svgIceCube2").setAttribute("opacity", iceCount >= 2 ? "1" : "0");
       $("#svgIceCube3").setAttribute("opacity", iceCount >= 3 ? "1" : "0");
     } else {
-      const tdIdx = TEMP_DETAIL_STOPS[o.temp_detail] != null ? TEMP_DETAIL_STOPS[o.temp_detail] : 0;
-      $("#tempDetailRangeInput").value = String(tdIdx);
-      $("#tempDetailKnob").style.left = BI_LEFT[tdIdx];
       $("#svgIceCube1").setAttribute("opacity", "0");
       $("#svgIceCube2").setAttribute("opacity", "0");
       $("#svgIceCube3").setAttribute("opacity", "0");
     }
 
-    const mIdx = MILK_STOPS[o.milk_type] != null ? MILK_STOPS[o.milk_type] : 0;
-    $("#milkRangeInput").value = String(mIdx);
-    $("#milkSliderKnob").style.left = TRI_LEFT[mIdx];
     const milkLayer = $("#svgMilkLayer");
     if (o.milk_type === "None") {
       milkLayer.setAttribute("opacity", "0");
@@ -1137,25 +1121,6 @@
       }
       orderAction("set", { slot: b.closest("[data-slot]").dataset.slot, value: b.dataset.value });
     }));
-    const bindRange = (id, slot, values) => {
-      const el = $(id);
-      if (!el) return;
-      el.addEventListener("input", () => {
-        const val = values[Number(el.value)];
-        const o = store.state && store.state.order;
-        const allowed = o && o.options && o.options[slot];
-        if (!val || (allowed && !allowed.includes(val))) {
-          toast(t("opt_unavailable"));
-          renderDetail();
-          return;
-        }
-        orderAction("set", { slot, value: val });
-      });
-    };
-    bindRange("#sugarRangeInput", "sweetness_level", ["Extra Sugar", "Normal", "Less Sugar", "Zero Sugar"]);
-    bindRange("#iceRangeInput", "ice_level", ["Normal Ice", "Less Ice", "No Ice"]);
-    bindRange("#tempDetailRangeInput", "temp_detail", ["Hot", "Warm"]);
-    bindRange("#milkRangeInput", "milk_type", ["Condensed Milk", "Evaporated Milk", "None"]);
     $("#qtyMinus").addEventListener("click", () => orderAction("set_quantity", { quantity: store.state.order.quantity - 1 }));
     $("#qtyPlus").addEventListener("click", () => orderAction("set_quantity", { quantity: store.state.order.quantity + 1 }));
     $("#detailBack").addEventListener("click", async () => { await loadMenu(); showScreen("menu"); });
