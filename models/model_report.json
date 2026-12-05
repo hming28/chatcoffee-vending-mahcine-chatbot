@@ -1,0 +1,88 @@
+{
+  "trained_at": "2026-11-27T03:43:41+00:00",
+  "best_model_by_validation": "linear_svm",
+  "final_run": false,
+  "interim": true,
+  "partitions": {
+    "train": 1496,
+    "validation": 299,
+    "test": 300
+  },
+  "validation": {
+    "naive_bayes": {
+      "accuracy": 0.8729,
+      "macro_precision": 0.8663,
+      "macro_recall": 0.8504,
+      "macro_f1": 0.8486,
+      "weighted_f1": 0.868
+    },
+    "logistic_regression": {
+      "accuracy": 0.8896,
+      "macro_precision": 0.8737,
+      "macro_recall": 0.8668,
+      "macro_f1": 0.866,
+      "weighted_f1": 0.8896
+    },
+    "linear_svm": {
+      "accuracy": 0.8997,
+      "macro_precision": 0.8799,
+      "macro_recall": 0.875,
+      "macro_f1": 0.8724,
+      "weighted_f1": 0.8967
+    }
+  },
+  "test": {
+    "naive_bayes": {
+      "accuracy": 0.8533,
+      "macro_precision": 0.8459,
+      "macro_recall": 0.8224,
+      "macro_f1": 0.8269,
+      "weighted_f1": 0.8492
+    },
+    "logistic_regression": {
+      "accuracy": 0.8833,
+      "macro_precision": 0.8867,
+      "macro_recall": 0.8664,
+      "macro_f1": 0.872,
+      "weighted_f1": 0.8821
+    },
+    "linear_svm": {
+      "accuracy": 0.8933,
+      "macro_precision": 0.8755,
+      "macro_recall": 0.8643,
+      "macro_f1": 0.8661,
+      "weighted_f1": 0.8917
+    }
+  },
+  "hyperparameters": {
+    "naive_bayes": 0.03,
+    "logistic_regression": 2,
+    "linear_svm": 1
+  },
+  "intents": [
+    "cancel_order",
+    "clarify_order",
+    "health_query",
+    "modify_order",
+    "navigate_home",
+    "navigate_menu",
+    "navigate_payment",
+    "order_confirm",
+    "order_drink",
+    "out_of_scope",
+    "payment_query",
+    "price_query",
+    "review_order",
+    "single_cup_limit"
+  ],
+  "data_sources": [
+    {
+      "source": "coffee-rojak.csv (legacy)",
+      "licence": "unknown",
+      "provenance": "unverified",
+      "origin": "unknown - structure suggests a builder script",
+      "rows": 2100
+    }
+  ],
+  "sklearn_version": "1.6.1"
+}

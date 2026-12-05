@@ -24,6 +24,9 @@ ENV/
 
 # Runtime generated state & audio caches
 NLP_Datasets/learned_slang.json
+# Customer corrections may contain personal phrasing - keep them out of Git
+data/corrections/*.jsonl
+massive-1.1.tar.gz
 tests/audio_benchmark_cache/
 
 # Temporary and cache directories
@@ -36,9 +39,6 @@ temp/
 PROJECT_MEMORY.md
 .agents/
 
-# Local-only dev scripts & test suites (kept locally, excluded from GitHub)
-scripts/
-tests/
 
 # OS generated files
 .DS_Store
