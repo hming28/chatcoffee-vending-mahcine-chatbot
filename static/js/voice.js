@@ -163,11 +163,12 @@
       this.recorder = null; this.chunks = [];
       this.cleanup();
       if (this.cancelled) return this.set("idle");
-      if (blob.size < 1200) return this.set("error", { code: "err_no_speech" });
+      if (!this.heardVoice || blob.size < 1200) return this.set("error", { code: "err_no_speech" });
       this.set("processing");
       const form = new FormData();
       form.append("file", blob, type.includes("mp4") ? "speech.mp4" : "speech.webm");
       form.append("engine", engine);
+      form.append("lang", (this.opts.getLang && this.opts.getLang()) || "");
       try {
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         const data = await res.json().catch(() => ({}));

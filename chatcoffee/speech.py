@@ -144,8 +144,27 @@ _DOMAIN_KEYWORDS = [
     "peng", "ais", "ice", "iced", "panas", "hot", "suam", "warm", "kosong", "siu dai", "siew dai",
     "gah dai", "kurang manis", "less sugar", "no sugar", "less ice", "no ice", "satu", "dua", "cup",
     "rm", "harga", "berapa", "price", "bawah", "below", "under",
+    "nak", "boleh", "terima", "bayar", "macam", "mana", "saya", "tak", "kad", "tunai", "resit",
+    "duitnow", "tng", "qr", "batal", "tukar", "tambah", "boss", "minuman", "menu",
     "咖啡", "奶茶", "鸳鸯", "美禄", "白咖啡", "美式", "少甜", "少糖", "无糖", "冰", "热", "温", "一杯", "两杯", "多少钱",
 ]
+
+# Whisper frequently hallucinates Japanese/Korean text or subtitle boilerplate on silence/noise.
+_HALLUCINATION_SCRIPT_RE = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af]")
+_HALLUCINATION_PHRASES = (
+    "thank you for watching", "thanks for watching", "subtitles by", "amara.org",
+    "terima kasih kerana menonton", "请不吝点赞", "谢谢观看", "感谢收看", "字幕提供",
+)
+
+
+def _is_hallucination(text: str) -> bool:
+    t = (text or "").strip()
+    if not t:
+        return True
+    if _HALLUCINATION_SCRIPT_RE.search(t):
+        return True
+    low = t.lower()
+    return any(p in low for p in _HALLUCINATION_PHRASES)
 
 
 def score_candidate(text: str) -> Tuple[float, Dict[str, object]]:
@@ -189,7 +208,7 @@ def _groq_call(audio: bytes, filename: str, mime: str, model: str, lang: Optiona
     return r
 
 
-async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dict[str, object]:
+async def transcribe(audio: bytes, filename: str, mime: str, engine: str, ui_lang: str = "") -> Dict[str, object]:
     """Return {"status": "success"|"empty"|"error", "text": ..., "engine": ..., "message": ...}."""
     if not groq_key():
         return {"status": "error", "code": "no_key", "message": "GROQ_API_KEY is not configured on the server"}
@@ -207,7 +226,7 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dic
         if r.status_code != 200:
             return {"status": "error", "code": f"http_{r.status_code}", "message": r.text[:200]}
         raw = (r.json().get("text") or "").strip()
-        if not raw:
+        if not raw or _is_hallucination(raw):
             return {"status": "empty", "text": "", "message": "No speech detected"}
         fixed, changed = apply_phonetic_fixes(raw)
         return {"status": "success", "text": fixed, "raw_text": raw, "phonetic_fix": changed,
@@ -233,15 +252,19 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dic
             errors.append(f"{name}: {err}")
             continue
         any_ok = True
-        if text:
+        if text and not _is_hallucination(text):
             score, info = score_candidate(text)
+            if ui_lang in ("ms", "en", "zh") and name == ui_lang:
+                score += 1.0
             candidates.append({"track": name, "text": info["fixed_text"], "raw": text, "score": round(score, 2),
                                "changed": info["changed"]})
     if not candidates:
         if any_ok:
             return {"status": "empty", "text": "", "message": "No speech detected"}
         return {"status": "error", "code": "all_tracks_failed", "message": "; ".join(errors)[:300]}
-    priority = {"auto": 3, "zh": 2, "ms": 1, "en": 0}
+    priority = {"auto": 3, "ms": 2, "en": 1, "zh": 0}
+    if ui_lang in ("ms", "en", "zh"):
+        priority[ui_lang] = 4
     candidates.sort(key=lambda c: (c["score"], priority[c["track"]]), reverse=True)
     best = candidates[0]
     return {"status": "success", "text": best["text"], "raw_text": best["raw"], "phonetic_fix": best["changed"],

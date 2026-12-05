@@ -189,11 +189,11 @@ def corrections(req: CorrectionRequest) -> JSONResponse:
 
 # --------------------------------------------------------------------------- speech
 @app.post("/api/transcribe")
-async def transcribe(file: UploadFile = File(...), engine: str = Form("whisper_multitrack")) -> JSONResponse:
+async def transcribe(file: UploadFile = File(...), engine: str = Form("whisper_multitrack"), lang: str = Form("")) -> JSONResponse:
     if engine not in ("whisper_multitrack", "whisper_auto"):
         return JSONResponse(status_code=400, content={"status": "error", "code": "unknown_engine"})
     audio = await file.read()
-    result = await speech.transcribe(audio, file.filename or "speech.webm", file.content_type or "audio/webm", engine)
+    result = await speech.transcribe(audio, file.filename or "speech.webm", file.content_type or "audio/webm", engine, ui_lang=lang)
     status = 200 if result["status"] in ("success", "empty") else (503 if result.get("code") == "no_key" else 502)
     return JSONResponse(status_code=status, content=result)
 
