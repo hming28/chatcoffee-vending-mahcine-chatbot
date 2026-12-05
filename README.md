@@ -67,8 +67,7 @@ docs/                          Provenance, data collection, testing plan, NLP me
 ## Training the three models (Google Colab)
 
 1. Upload `ChatCoffee_Intent_Training_3_Algorithms.ipynb` to Colab and run the first cell; upload this project as a ZIP when asked.
-2. Keep `INCLUDE_LEGACY_UNVERIFIED = False`. The notebook downloads MASSIVE (human-localised, CC BY 4.0) and
-   loads your team-collected sentences from `NLP_Datasets/collected/`.
+2. Keep `INCLUDE_LEGACY_UNVERIFIED = False`. The notebook downloads MASSIVE (human-localised, CC BY 4.0) for verified training data.
 3. Run all cells. Download `models/intent_*.joblib` and `models/model_report.json`, put them in `models/`, restart `python app.py`.
 
 > ⚠️ The models currently in `models/` are **interim development models** trained on the legacy dataset whose
