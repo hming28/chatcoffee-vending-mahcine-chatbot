@@ -110,7 +110,6 @@
           <p class="prep__orderno"><span data-i18n="order_no"></span> <strong>${esc(state.order_id || "")}</strong></p>
           <button type="button" class="btn btn--primary" id="prepNewOrder" data-i18n="new_order"></button>
         </div>
-        <p class="prep__note" data-i18n="prep_simulated"></p>
       </div>`;
     root.querySelector("#prepNewOrder").addEventListener("click", () => current && current.onNewOrder && current.onNewOrder());
     relabel();

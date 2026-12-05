@@ -438,7 +438,9 @@
     if (readyTitle) readyTitle.textContent = t("ready_to_pay", { p: rm(st.order.total_price) });
     if (store.pay.method) {
       const isCard = store.pay.method === "card";
-      $("#payQr").innerHTML = isCard ? cardSvg() : qrSvg(st.order_id || store.sessionId);
+      $("#payQr").innerHTML = isCard
+        ? cardSvg()
+        : `<img src="/static/img/payment_qr.jpg" alt="Payment QR code" class="pay-qr__img" />`;
       $("#payInstruction").textContent = t(isCard ? "pay_instr_card" : "pay_instr_qr");
     } else {
       $("#payInstruction").textContent = t("pay_choose");
