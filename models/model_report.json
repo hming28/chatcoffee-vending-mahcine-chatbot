@@ -1,70 +1,89 @@
 {
-  "trained_at": "2026-12-05T15:26:16+00:00",
-  "best_model_by_validation": "logistic_regression",
-  "final_run": true,
+  "trained_at": "2026-12-05T16:02:31+00:00",
+  "best_model_by_validation": "linear_svm",
+  "final_run": false,
   "interim": false,
   "partitions": {
-    "train": 1151,
-    "validation": 229,
-    "test": 228
+    "train": 2637,
+    "validation": 534,
+    "test": 530
   },
   "validation": {
     "naive_bayes": {
-      "accuracy": 0.9738,
-      "macro_precision": 0.9405,
-      "macro_recall": 0.9463,
-      "macro_f1": 0.9431,
-      "weighted_f1": 0.9738
+      "accuracy": 0.8764,
+      "macro_precision": 0.8057,
+      "macro_recall": 0.8694,
+      "macro_f1": 0.8324,
+      "weighted_f1": 0.8773
     },
     "logistic_regression": {
-      "accuracy": 0.9869,
-      "macro_precision": 0.9929,
-      "macro_recall": 0.9503,
-      "macro_f1": 0.9701,
-      "weighted_f1": 0.9868
+      "accuracy": 0.912,
+      "macro_precision": 0.8867,
+      "macro_recall": 0.8533,
+      "macro_f1": 0.8629,
+      "weighted_f1": 0.909
     },
     "linear_svm": {
-      "accuracy": 0.9825,
-      "macro_precision": 0.9906,
-      "macro_recall": 0.9463,
-      "macro_f1": 0.9669,
-      "weighted_f1": 0.9824
+      "accuracy": 0.9157,
+      "macro_precision": 0.8922,
+      "macro_recall": 0.8551,
+      "macro_f1": 0.8676,
+      "weighted_f1": 0.9131
     }
   },
   "test": {
     "naive_bayes": {
-      "accuracy": 0.9693,
-      "macro_precision": 0.9196,
-      "macro_recall": 0.9423,
-      "macro_f1": 0.9301,
-      "weighted_f1": 0.9696
+      "accuracy": 0.8755,
+      "macro_precision": 0.7959,
+      "macro_recall": 0.9096,
+      "macro_f1": 0.8361,
+      "weighted_f1": 0.8791
     },
     "logistic_regression": {
-      "accuracy": 0.9561,
-      "macro_precision": 0.9159,
-      "macro_recall": 0.926,
-      "macro_f1": 0.9192,
-      "weighted_f1": 0.9561
+      "accuracy": 0.9358,
+      "macro_precision": 0.9116,
+      "macro_recall": 0.9151,
+      "macro_f1": 0.9073,
+      "weighted_f1": 0.9354
     },
     "linear_svm": {
-      "accuracy": 0.9561,
-      "macro_precision": 0.9159,
-      "macro_recall": 0.926,
-      "macro_f1": 0.9192,
-      "weighted_f1": 0.9561
+      "accuracy": 0.9396,
+      "macro_precision": 0.9273,
+      "macro_recall": 0.9095,
+      "macro_f1": 0.9124,
+      "weighted_f1": 0.9388
     }
   },
   "hyperparameters": {
-    "naive_bayes": 0.03,
-    "logistic_regression": 5,
-    "linear_svm": 1
+    "naive_bayes": 0.1,
+    "logistic_regression": 10,
+    "linear_svm": 3
   },
   "intents": [
+    "cancel_order",
+    "clarify_order",
     "greet",
+    "health_query",
+    "modify_order",
+    "navigate_home",
+    "navigate_menu",
+    "navigate_payment",
+    "order_confirm",
     "order_drink",
-    "out_of_scope"
+    "out_of_scope",
+    "payment_query",
+    "price_query",
+    "review_order",
+    "single_cup_limit"
   ],
   "data_sources": [
+    {
+      "source": "coffee-rojak.csv (legacy)",
+      "licence": "unknown",
+      "provenance": "unverified",
+      "origin": "unknown - structure suggests a builder script",
+      "rows": 2100
+    },
     {
       "source": "MASSIVE-1.1/en-US",
       "licence": "CC BY 4.0",
