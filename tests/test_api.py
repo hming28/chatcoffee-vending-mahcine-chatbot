@@ -174,3 +174,116 @@ def test_speech_select_best_track_penalizes_translations_and_hallucinations():
         ("ms", "Terima kasih kerana menonton", None),
     ])
     assert empty["status"] == "empty"
+
+
+@pytest.mark.parametrize("en_text,ms_text", [
+    ("Coffee", "Kopi"),
+    ("Receipt", "Resit"),
+    ("Card", "Kad"),
+    ("Cash", "Tunai"),
+    ("Pay", "Bayar"),
+    ("Cancel", "Batal"),
+    ("I want to pay by card", "Saya nak bayar guna kad"),
+    ("Can I pay with QR?", "Boleh saya bayar dengan QR?"),
+    ("Can I get a receipt?", "Boleh saya dapatkan resit?"),
+    ("Can I have one hot tea without milk?", "Boleh saya minta satu teh panas tanpa susu?"),
+    ("How much is white coffee?", "Berapa harga kopi putih?"),
+    ("Any drinks below RM 5?", "Ada minuman bawah RM 5?"),
+    ("Show me the menu", "Tunjukkan saya menu"),
+    ("What is the price of teh tarik?", "Berapa harga teh tarik?"),
+])
+def test_speech_select_best_track_keeps_english_over_malay_translation(en_text, ms_text):
+    from chatcoffee import speech
+    res = speech.select_best_track([
+        ("auto", en_text, None),
+        ("ms", ms_text, None),
+        ("en", en_text, None),
+        ("zh", "翻译", None),
+    ])
+    assert res["status"] == "success"
+    assert res["raw_text"] == en_text
+    assert res["best_track"] in ("auto", "en")
+
+
+def test_speech_select_best_track_allows_rojak_and_phonetic_rescue():
+    from chatcoffee import speech
+    rojak = speech.select_best_track([
+        ("auto", "I want kopi ais kurang manis", None),
+        ("ms", "I want kopi ais kurang manis", None),
+        ("en", "I want iced coffee less sweet", None),
+        ("zh", "我要冰咖啡少甜", None),
+    ])
+    assert rojak["status"] == "success"
+    assert rojak["raw_text"] == "I want kopi ais kurang manis"
+
+    phonetic_ice = speech.select_best_track([
+        ("auto", "kopi ice kurang manis", None),
+        ("ms", "kopi ais kurang manis", None),
+        ("en", "iced coffee less sweet", None),
+    ])
+    assert phonetic_ice["status"] == "success"
+    assert "kurang manis" in phonetic_ice["raw_text"]
+    ms_cand = next(c for c in phonetic_ice["candidates"] if c["track"] == "ms")
+    assert ms_cand["note"] is None
+
+    rescue = speech.select_best_track([
+        ("auto", "copy oh kosong", None),
+        ("ms", "kopi o kosong", None),
+        ("en", "black coffee no sugar", None),
+    ])
+    assert rescue["status"] == "success"
+    ms_rescue = next(c for c in rescue["candidates"] if c["track"] == "ms")
+    assert ms_rescue["note"] is None
+
+
+def test_speech_prompt_and_voice_lemon_tea():
+    from chatcoffee import speech
+    assert not speech.DEFAULT_MULTILINGUAL_PROMPT.startswith("Pesanan Kopitiam")
+    for term in ("coffee", "tea", "iced", "hot", "warm", "less sugar", "no sugar", "milk", "no milk", "price", "pay", "card", "QR"):
+        assert term in speech.DEFAULT_MULTILINGUAL_PROMPT
+    r = chat("s-voice-lemon-tea", "iced lemon tea", input_mode="voice")
+    assert r["input"]["nlp_text"] == "iced lemon tea"
+    assert r["state"]["order"]["family"] == "teh limau"
+    assert r["state"]["order"]["temperature"] == "Iced"
+
+
+def test_speech_select_best_track_equal_en_ms_tie_priority(monkeypatch):
+    from chatcoffee import speech
+
+    monkeypatch.setattr(speech, "score_candidate", lambda text: (5.0, {"fixed_text": text, "slots": {}, "changed": False}))
+    res = speech.select_best_track([
+        ("auto", "", "HTTP 500"),
+        ("en", "coffee", None),
+        ("ms", "kopi", None),
+    ])
+    assert res["status"] == "success"
+    assert res["best_track"] == "en"
+
+    # Equal priority means order in results determines tie (no built-in ms > en bias)
+    res_ms_first = speech.select_best_track([
+        ("auto", "", "HTTP 500"),
+        ("ms", "kopi", None),
+        ("en", "coffee", None),
+    ])
+    assert res_ms_first["best_track"] == "ms"
+
+
+@pytest.mark.parametrize("en_text,ms_text", [
+    ("Can I have one hot tea without milk?", "Can I have one hot teh without milk?"),
+    ("Can I have one iced coffee less sugar?", "Can I have one iced kopi less sugar?"),
+    ("Can I have one iced tea less sugar?", "Can I have one iced teh less sugar?"),
+    ("I would like to order one hot coffee without milk", "I would like to order one hot kopi without milk"),
+    ("QR", "Boleh bayar QR"),
+    ("Coffee", "Saya nak coffee"),
+])
+def test_speech_select_best_track_prefers_exact_english_over_partial_ms_substitution(en_text, ms_text):
+    from chatcoffee import speech
+
+    res = speech.select_best_track([
+        ("auto", en_text, None),
+        ("ms", ms_text, None),
+        ("en", en_text, None),
+    ])
+    assert res["status"] == "success"
+    assert res["best_track"] in ("auto", "en")
+    assert res["raw_text"] == en_text

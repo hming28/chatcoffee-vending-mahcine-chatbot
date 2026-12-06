@@ -66,6 +66,8 @@ ENGLISH_WORDS = frozenset({
     "hang", "ad", "sem", "lib", "uni", "org", "req", "sal", "times", "by", "card",
 })
 
+_ENGLISH_SHORTFORMS = frozenset({"pls", "plz", "thx", "tq", "cncl", "cnfrm", "oder"})
+
 # Shortform keys that are ALSO ordinary English (or other-language) tokens.
 # They are only normalised when the sentence is clearly Malay.
 _EXPLICIT_AMBIGUOUS = frozenset({
@@ -157,7 +159,7 @@ def split_kopitiam_compounds(text: str) -> str:
 def _language_evidence(tokens: Iterable[str]) -> Tuple[int, int]:
     ms = en = 0
     for tok in tokens:
-        if tok in DOMAIN_SHARED:
+        if tok in DOMAIN_SHARED or tok in _ENGLISH_SHORTFORMS:
             continue
         if tok in MALAY_WORDS or (tok in SHORTFORMS and tok not in AMBIGUOUS_KEYS):
             ms += 1
@@ -244,5 +246,7 @@ def detect_language(text: str) -> Dict[str, object]:
     else:
         # Chinese characters carry more information per symbol, scale them down.
         weighted = {"zh": zh / 2.0, "ms": ms, "en": en}
-        primary = max(weighted, key=weighted.get)
+        top = max(weighted.values())
+        winners = [lang for lang, score in weighted.items() if score == top]
+        primary = winners[0] if len(winners) == 1 else "mixed"
     return {"primary": primary, "mixed": len(present) > 1, "counts": counts}

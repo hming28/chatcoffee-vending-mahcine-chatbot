@@ -79,14 +79,19 @@ def stt_engines() -> List[Dict[str, object]]:
 
 
 DEFAULT_MULTILINGUAL_PROMPT = (
-    "Pesanan Kopitiam drinks order: Kopi, Teh, Teh C Peng, Cham, Siu Dai, Gah Dai, "
-    "Kosong, Panas, Suam, Ais, Peng, Kurang Manis, Milo, Neslo, Limau, Teh O Limau, "
-    "Americano, White Coffee, Tapau, Bungkus, Takeaway. "
+    "Coffee shop drinks order: coffee, tea, iced, hot, warm, less sugar, no sugar, "
+    "milk, no milk, price, pay, card, cash, QR, receipt, menu, takeaway. "
+    "Kopi, Teh, Teh C Peng, Cham, Milo, Neslo, Limau, Teh O Limau, Americano, White Coffee, "
+    "Siu Dai, Gah Dai, Kosong, Panas, Suam, Ais, Peng, Kurang Manis, Tapau, Bungkus. "
     "南洋咖啡店点单：咖啡，奶茶，茶C，鸳鸯，美禄，美式，白咖啡，少甜，少糖，微糖，无糖，加糖，热，冰，走冰，少冰，打包。"
 )
 MS_PROMPT = "Pesanan Kopitiam: Kopi, Teh C Peng, Cham, Siu Dai, Kosong, Panas, Suam, Kurang Manis, Milo, Neslo, Ais, Limau, Teh O Limau, Bungkus, Tapau"
 ZH_PROMPT = "南洋咖啡店点单：咖啡，奶茶，茶C，鸳鸯，美禄，少甜，无糖，微糖，冰，热，走冰，少冰，打包，白咖啡，美式"
-EN_PROMPT = "Kopitiam drinks order: Kopi, Teh, Milo, Cham, Neslo, Americano, less sugar, no sugar, iced, hot, takeaway, tapau"
+EN_PROMPT = (
+    "Coffee shop drinks order: coffee, tea, iced, hot, warm, less sugar, no sugar, "
+    "milk, no milk, price, pay, card, cash, QR, receipt, menu, takeaway, "
+    "Kopi, Teh, Milo, Cham, Neslo, Americano, White Coffee, Teh O Limau."
+)
 
 STT_PHONETIC_FIXES_PY = [
     # Multi-word sweetness / modifiers first
@@ -101,16 +106,23 @@ STT_PHONETIC_FIXES_PY = [
     (re.compile(r"\b(?:milo\s*swam|mellow\s*swam|milo\s*warm)\b", re.IGNORECASE), "milo suam"),
     (re.compile(r"\b(?:swam|swan|soom|suan)\b", re.IGNORECASE), "suam"),
     (re.compile(r"\b(?:pan\s*us|pun\s*us|punas|penis|pa\s*nas)\b", re.IGNORECASE), "panas"),
-    # Kopi / Teh combos with numbers / modifiers (covers 'the', 'tea', 'they', 'kopi', 'copy')
+    # Kopi / Teh combos with numbers / modifiers (guarded so ordinary English words like
+    # "they see", "the old", "they all", "the sea", "coffee all", "copy" do not trigger fake slots)
     (re.compile(r"\b(?:copy|coffee|coppie|corpy|kopi)\s+o\s+0\b", re.IGNORECASE), "kopi o kosong"),
     (re.compile(r"\b(?:the|tea|they|tay|teh)\s+o\s+0\b", re.IGNORECASE), "teh o kosong"),
     (re.compile(r"\b(?:copy|coffee|coppie|corpy|kopi)\s+0\b", re.IGNORECASE), "kopi o kosong"),
     (re.compile(r"\b(?:the|tea|they|tay|teh)\s+0\b", re.IGNORECASE), "teh o kosong"),
-    (re.compile(r"\b(?:copy|coffee|coppie|corpy|kopi)\s*(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "kopi o"),
-    (re.compile(r"\b(?:the|tea|they|tay|teh)\s*(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "teh o"),
-    (re.compile(r"\b(?:milo|mellow|my\s*low)\s*(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "milo o"),
-    (re.compile(r"\b(?:copy|coffee|coppie|corpy|kopi)\s*(?:c|see|sea)\b", re.IGNORECASE), "kopi c"),
-    (re.compile(r"\b(?:the|tea|they|tay|teh)\s*(?:c|see|sea)\b", re.IGNORECASE), "teh c"),
+    (re.compile(r"\b(?:coppie|corpy|kopi)\s*(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "kopi o"),
+    (re.compile(r"\bcopy\s+(?:oh|awl|ow|o)\b", re.IGNORECASE), "kopi o"),
+    (re.compile(r"\bcoffee\s+(?:oh|o)\b", re.IGNORECASE), "kopi o"),
+    (re.compile(r"\b(?:tay|teh)\s*(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "teh o"),
+    (re.compile(r"\btea\s+(?:oh|o)\b", re.IGNORECASE), "teh o"),
+    (re.compile(r"\bthe\s+(?:oh|o)\b", re.IGNORECASE), "teh o"),
+    (re.compile(r"\b(?:milo|mellow|my\s*low)\s+(?:all|old|oh|awl|ow|o)\b", re.IGNORECASE), "milo o"),
+    (re.compile(r"\b(?:coppie|corpy|kopi)\s*(?:c|see|sea)\b", re.IGNORECASE), "kopi c"),
+    (re.compile(r"\b(?:copy|coffee)\s+c\b", re.IGNORECASE), "kopi c"),
+    (re.compile(r"\b(?:tay|teh)\s*(?:c|see|sea)\b", re.IGNORECASE), "teh c"),
+    (re.compile(r"\b(?:tea|the)\s+c\b", re.IGNORECASE), "teh c"),
     (re.compile(r"\b(?:copy|coffee|coppie|corpy|kopi)\s+kosong\b", re.IGNORECASE), "kopi o kosong"),
     (re.compile(r"\b(?:the|tea|they|tay|teh)\s+kosong\b", re.IGNORECASE), "teh o kosong"),
     (re.compile(r"\b(?:milo|mellow|my\s*low)\s+kosong\b", re.IGNORECASE), "milo o kosong"),
@@ -124,8 +136,11 @@ STT_PHONETIC_FIXES_PY = [
     # Single word drinks / words
     (re.compile(r"^\s*bus\b", re.IGNORECASE), "Boss"),
     (re.compile(r"\bbus\b(?=\s*[,.]?\s*(?:bagi|tolong|order|nak|saya|i|can|one|satu|mau))", re.IGNORECASE), "Boss"),
-    (re.compile(r"\b(?:copy|coppie|corpy)\b", re.IGNORECASE), "kopi"),
-    (re.compile(r"\b(?:tea|tay)\b", re.IGNORECASE), "teh"),
+    (re.compile(r"\b(?:coppie|corpy)\b", re.IGNORECASE), "kopi"),
+    (re.compile(r"\bcopy(?=\s+(?:ais|ice|iced|peng|ping|panas|hot|suam|warm|kosong|siu|siew|gah|ga|kah|kurang|manis|tarik|susu|satu|dua|tiga|tapau|bungkus)\b)", re.IGNORECASE), "kopi"),
+    (re.compile(r"\b(nak|mau|mahu|bagi|minta)\s+copy\b", re.IGNORECASE), r"\1 kopi"),
+    (re.compile(r"\b(lemon|green|milk|bubble)\s+tea\b|\b(?:tea|tay)\b", re.IGNORECASE),
+     lambda m: m.group(0) if m.group(1) else "teh"),
     (re.compile(r"\b(?:charm|chum|champ|chon|chan)\b(?!\s+(?:school|luck))", re.IGNORECASE), "cham"),
     (re.compile(r"\b(?:mellow|my\s*low|milow|mayo|me\s*low)\b", re.IGNORECASE), "milo"),
     (re.compile(r"\b(?:nestle|nesle|nest\s*lo|naslo|ness\s*lo|nesslo|nes\s*low|neslou)\b", re.IGNORECASE), "neslo"),
@@ -151,14 +166,30 @@ def apply_phonetic_fixes(text: str) -> Tuple[str, bool]:
 
 
 _DOMAIN_KEYWORDS = [
-    "kopi", "coffee", "teh", "tea", "cham", "milo", "neslo", "limau", "americano", "white coffee",
+    "kopi", "coffee", "teh", "tea", "cham", "milo", "neslo", "limau", "lemon tea", "americano", "white coffee",
     "peng", "ais", "ice", "iced", "panas", "hot", "suam", "warm", "kosong", "siu dai", "siew dai",
-    "gah dai", "kurang manis", "less sugar", "no sugar", "less ice", "no ice", "satu", "dua", "cup",
-    "rm", "harga", "berapa", "price", "bawah", "below", "under",
-    "nak", "boleh", "terima", "bayar", "macam", "mana", "saya", "tak", "kad", "tunai", "resit",
-    "duitnow", "tng", "qr", "batal", "tukar", "tambah", "boss", "minuman", "menu",
-    "咖啡", "奶茶", "鸳鸯", "美禄", "白咖啡", "美式", "少甜", "少糖", "无糖", "冰", "热", "温", "一杯", "两杯", "多少钱",
+    "gah dai", "kurang manis", "less sugar", "no sugar", "less ice", "no ice", "satu", "dua", "one", "two",
+    "cup", "cups", "cawan", "sugar", "gula", "milk", "susu", "without", "tanpa", "with", "kurang", "less", "no",
+    "manis", "sweet", "rm", "harga", "berapa", "price", "how", "much", "bawah", "below", "under",
+    "nak", "want", "boleh", "can", "terima", "accept", "bayar", "pay", "macam", "mana", "saya", "i", "tak",
+    "kad", "card", "tunai", "cash", "resit", "receipt", "duitnow", "tng", "qr",
+    "batal", "cancel", "tukar", "change", "tambah", "add", "boss", "minuman", "drink", "drinks", "menu",
+    "have", "get", "order", "please", "show", "takeaway", "tapau", "bungkus", "confirm", "proceed",
+    "咖啡", "奶茶", "鸳鸯", "美禄", "白咖啡", "美式", "柠檬茶", "少甜", "少糖", "无糖", "冰", "热", "温", "一杯", "两杯",
+    "多少钱", "菜单", "收据", "现金", "刷卡", "取消", "打包",
 ]
+
+_LATIN_KEYWORD_PATTERNS = []
+_CJK_KEYWORDS = []
+for _kw in _DOMAIN_KEYWORDS:
+    if re.search(r"[\u3400-\u4dbf\u4e00-\u9fff]", _kw):
+        _CJK_KEYWORDS.append(_kw)
+    elif _kw == "rm":
+        _LATIN_KEYWORD_PATTERNS.append(re.compile(r"\brm(?=\b|\d)", re.IGNORECASE))
+    else:
+        _LATIN_KEYWORD_PATTERNS.append(
+            re.compile(r"\b" + r"\s+".join(re.escape(part) for part in _kw.split()) + r"\b", re.IGNORECASE)
+        )
 
 # Whisper frequently hallucinates Japanese/Korean text or subtitle boilerplate on silence/noise.
 _HALLUCINATION_SCRIPT_RE = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af]")
@@ -210,7 +241,7 @@ def score_candidate(text: str) -> Tuple[float, Dict[str, object]]:
         slots.setdefault(k, v)
     pred = REGISTRY.predict(fixed)
     low = fixed.lower()
-    vocab = sum(1 for kw in _DOMAIN_KEYWORDS if kw in low)
+    vocab = sum(1 for pat in _LATIN_KEYWORD_PATTERNS if pat.search(low)) + sum(1 for kw in _CJK_KEYWORDS if kw in fixed)
     slot_score = (3.5 * ("base_drink" in slots) + 2.0 * ("sweetness_level" in slots)
                   + 2.0 * ("temperature" in slots) + 1.5 * ("milk_type" in slots) + 1.0 * ("ice_level" in slots))
     if len(slots) >= 2:
@@ -269,8 +300,8 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dic
         return {"status": "success", "text": raw, "raw_text": raw, "nlp_text": fixed, "phonetic_fix": changed,
                 "needs_review": False, "engine": "whisper-large-v3-turbo (auto)"}
 
-    tracks = [("auto", None, DEFAULT_MULTILINGUAL_PROMPT), ("ms", "ms", MS_PROMPT),
-              ("en", "en", EN_PROMPT), ("zh", "zh", ZH_PROMPT)]
+    tracks = [("auto", None, DEFAULT_MULTILINGUAL_PROMPT), ("en", "en", EN_PROMPT),
+              ("ms", "ms", MS_PROMPT), ("zh", "zh", ZH_PROMPT)]
 
     def run(track):
         name, lang, prompt = track
@@ -316,21 +347,34 @@ def select_best_track(results: List[Tuple[str, str, Optional[str]]]) -> Dict[str
             score -= 5.0
             note = "script differs from auto track (likely translated)"
             rejected.append({"track": name, "raw": text, "reason": note})
-        elif name != "auto" and auto_script == "latin" and script == "latin" and len(auto_words) >= 2:
-            # Same script but almost no shared words with the unforced track: most likely the forced
-            # language made Whisper translate (e.g. Malay speech on the English track).
+        elif name != "auto" and auto_script == "latin" and script == "latin" and len(auto_words) >= 1:
+            # Same script: check word overlap with the unforced auto track to prevent forced
+            # tracks from translating English into Malay (or Malay into English).
             words = set(_words(text))
             overlap = len(words & auto_words) / max(1, len(words | auto_words))
-            if overlap < 0.2:
-                score -= 4.0
-                note = f"low word overlap with auto track ({overlap:.2f})"
+            fixed_auto_norm = re.sub(r"[\W_]+", " ", apply_phonetic_fixes(auto_text)[0].lower()).strip()
+            fixed_text_norm = re.sub(r"[\W_]+", " ", apply_phonetic_fixes(text)[0].lower()).strip()
+            phonetic_same = bool(fixed_auto_norm and fixed_auto_norm == fixed_text_norm)
+            if len(auto_words) == 1:
+                if overlap < 0.4 and not phonetic_same:
+                    score -= 8.0
+                    note = f"word differs from 1-word auto track ({overlap:.2f})"
+            elif overlap < 0.4 and not phonetic_same:
+                fixed_auto_words = set(_words(fixed_auto_norm))
+                fixed_words = set(_words(fixed_text_norm))
+                fixed_overlap = len(fixed_words & fixed_auto_words) / max(1, len(fixed_words | fixed_auto_words))
+                if fixed_overlap < 0.4:
+                    score -= 8.0
+                    note = f"low word overlap with auto track ({overlap:.2f})"
+            if note is None and name in ("en", "ms") and overlap >= 0.75:
+                score += 2.0 * overlap
         candidates.append({"track": name, "text": text, "nlp_text": info["fixed_text"], "raw": text,
                            "score": round(score, 2), "changed": info["changed"], "note": note})
     if not candidates:
         if any_ok:
             return {"status": "empty", "text": "", "message": "No speech detected"}
         return {"status": "error", "code": "all_tracks_failed", "message": "; ".join(errors)[:300]}
-    priority = {"auto": 3, "ms": 2, "en": 1, "zh": 0}
+    priority = {"auto": 3, "en": 1, "ms": 1, "zh": 0}
     candidates.sort(key=lambda c: (c["score"], priority[c["track"]]), reverse=True)
     best = candidates[0]
     # Review flag from real evidence only: another track in the SAME script (so not just a translation of a

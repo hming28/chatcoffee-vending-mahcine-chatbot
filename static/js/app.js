@@ -116,6 +116,7 @@
   function setLang(lang) {
     store.prefs.lang = lang;
     i18n.lang = lang;
+    speechHint = null;
     savePrefs();
     i18n.applyI18n();
     renderSettings();
@@ -728,9 +729,13 @@
       showTyping(false);
       absorbState(data);
       store.lastDebug = data.debug || null;
-      // Remember which language the customer actually used (NLP language detection), for "Auto" speech input.
-      const spoken = data.input && data.input.detected_language && data.input.detected_language.primary;
-      if (["en", "ms", "zh"].includes(spoken)) speechHint = spoken;
+      // Remember which language the customer actually typed (unmixed), for "Auto" speech input.
+      // Never update from suggestion chips, voice transcripts, or mixed Rojak messages.
+      const detected = data.input && data.input.detected_language;
+      const spoken = detected && detected.primary;
+      if ((origin || "typed") === "typed" && detected && !detected.mixed && ["en", "ms", "zh"].includes(spoken)) {
+        speechHint = spoken;
+      }
       const correctable = !["learn_alias"].includes(data.intent);
       addMessage("bot", data.reply, { intent: data.intent, utterance: message, userMsgId: userMsg.id, correctable, algorithm: data.algorithm });
       if (assistantMochi) { assistantMochi.setActivity("idle"); assistantMochi.react("approve", 900); }
@@ -986,6 +991,7 @@
     function openLanguageGate() {
       cancelWelcomeFlight();
       store.prefs.lang = null;
+      store.prefs.speechInput = "auto";
       savePrefs();
       if (assistantMochi && assistantMochi.setPaused) assistantMochi.setPaused(true);
       const gate = $("#langGate");
@@ -1132,6 +1138,8 @@
 
     // Navigation
     $("#brandHome").addEventListener("click", async () => {
+      store.prefs.speechInput = "auto";
+      savePrefs();
       openLanguageGate();                  // gate first, so no chat welcome appears before a language is chosen
       await startNewOrder({ welcome: false });
     });
@@ -1287,6 +1295,7 @@
     // A full page load is a NEW customer: forget the previous customer's language choice, chat,
     // order, payment, preparation and recommendations, and delete their server-side session.
     store.prefs.lang = null;
+    store.prefs.speechInput = "auto";
     savePrefs();
     const previous = loadJSON(LS_SESSION);
     if (previous && previous.sessionId) resetServerSession(previous.sessionId);

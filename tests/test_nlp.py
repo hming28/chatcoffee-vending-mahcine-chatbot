@@ -303,3 +303,67 @@ def test_ui_click_zero_sugar_on_white_coffee_honours_sweetness():
     assert st["order"]["sweetness_level"] == "Zero Sugar"
     assert st["order"]["milk_type"] == "None"
     assert st["order"]["name"] == "Iced White Coffee (No Milk, No Sugar)"
+
+
+@pytest.mark.parametrize("phrase", [
+    "kopi pls", "kopi plz", "thx", "tq", "cncl", "cnfrm", "oder",
+])
+def test_english_texting_abbreviations_not_counted_as_malay(phrase):
+    lang = detect_language(phrase)
+    assert lang["primary"] != "ms"
+
+
+def test_language_detection_tie_does_not_arbitrarily_pick_ms():
+    tied = detect_language("one kopi ais")
+    assert tied["mixed"] is True
+    assert tied["counts"]["ms"] == tied["counts"]["en"] == 1
+    assert tied["primary"] != "ms"
+
+    rojak = detect_language("Boss, I want kopi ais kurang manis please")
+    assert rojak["mixed"] is True
+    assert rojak["primary"] != "ms"
+
+
+def test_phonetic_fixes_protect_english_tea_and_common_phrases():
+    from chatcoffee import speech
+
+    for phrase in ("lemon tea", "iced lemon tea", "green tea", "milk tea"):
+        fixed, changed = speech.apply_phonetic_fixes(phrase)
+        assert fixed == phrase and changed is False
+    assert extract_slots(speech.apply_phonetic_fixes("lemon tea")[0])["base_drink"] == "Teh O Limau"
+
+    for phrase in ("they see", "the old", "they all", "the sea", "coffee all", "copy", "a copy of the receipt"):
+        fixed, changed = speech.apply_phonetic_fixes(phrase)
+        assert fixed == phrase and changed is False
+
+    assert extract_slots(speech.apply_phonetic_fixes("they see")[0]) == {}
+    assert extract_slots(speech.apply_phonetic_fixes("the old")[0]) == {}
+    assert extract_slots(speech.apply_phonetic_fixes("they all")[0]) == {}
+    assert extract_slots(speech.apply_phonetic_fixes("the sea")[0]) == {}
+    assert extract_slots(speech.apply_phonetic_fixes("copy")[0]) == {}
+    assert "milk_type" not in extract_slots(speech.apply_phonetic_fixes("coffee all")[0])
+
+    assert speech.apply_phonetic_fixes("copy oh kosong")[0] == "kopi o kosong"
+    assert speech.apply_phonetic_fixes("copy ais")[0] == "kopi ais"
+    assert speech.apply_phonetic_fixes("nak copy")[0] == "nak kopi"
+
+
+def test_score_candidate_word_boundaries_prevent_false_keyword_matches():
+    from chatcoffee import speech
+
+    def matched_patterns(text):
+        return [p.pattern for p in speech._LATIN_KEYWORD_PATTERNS if p.search(text)]
+
+    assert matched_patterns("normal") == []
+    assert len(matched_patterns("warm")) == 1
+    assert len(matched_patterns("confirm")) == 1
+    assert len(matched_patterns("takeaway")) == 1
+    assert len(matched_patterns("price")) == 1
+    assert len(matched_patterns("iced")) == 1
+    assert len(matched_patterns("ice")) == 1
+    assert len(matched_patterns("RM5")) == 1
+    assert len(matched_patterns("RM 5")) == 1
+
+    # "normal" contains "rm" as substring; vocab must be 0 so total score stays < 1.5 (single keyword).
+    s_normal, _ = speech.score_candidate("normal")
+    assert s_normal < 1.5
