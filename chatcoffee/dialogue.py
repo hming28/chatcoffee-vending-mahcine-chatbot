@@ -733,19 +733,30 @@ _TEACH = re.compile(r"^\s*(?:teach|learn|ajar|belajar|教|学习)\s*[:：]?\s*(.
                     re.IGNORECASE)
 
 
-def handle_message(utterance: str, state: dict, algorithm: Optional[str] = None) -> dict:
-    """Process one customer message. `state` is modified in place and returned."""
-    utterance = (utterance or "").strip()[: config.MAX_UTTERANCE_CHARS]
+def handle_message(utterance: str, state: dict, algorithm: Optional[str] = None,
+                   nlp_text: Optional[str] = None) -> dict:
+    """Process one customer message. `state` is modified in place and returned.
+
+    `utterance` is the customer's raw input (typed text or the speech transcript as recognised); it is
+    never rewritten or translated. `nlp_text` is an optional internal copy (speech transcripts with
+    phonetic fixes) used for classification and slot extraction instead of the raw text.
+    """
+    raw_text = (utterance or "").strip()[: config.MAX_UTTERANCE_CHARS]
+    utterance = ((nlp_text or "").strip()[: config.MAX_UTTERANCE_CHARS]) or raw_text
     state["turn"] = int(state.get("turn", 0)) + 1
     update_status(state)
 
-    teach = _TEACH.match(utterance)
+    teach = _TEACH.match(raw_text)
     if teach:
         t = Turn(state, {"cues": {}, "ml": {"intent": None}})
         _handle_teach(t, teach.group(1), teach.group(2))
-        return _result(t, "learn_alias", "rule", None)
+        res = _result(t, "learn_alias", "rule", None)
+        res["input"] = {"raw_text": raw_text, "nlp_text": raw_text, "normalized_text": raw_text,
+                        "detected_language": None, "predicted_intent": "learn_alias", "extracted_slots": {}}
+        return res
 
     a = analyse(utterance, state, algorithm)
+    a["raw_text"] = raw_text
     state["_hint"] = a["norm"]
     t = Turn(state, a)
     if not utterance:
@@ -837,14 +848,22 @@ def _result(t: Turn, intent: str, source: str, a: Optional[dict]) -> dict:
     debug = None
     if a and "ml" in a and a.get("raw") is not None:
         debug = {
+            "raw_text": a.get("raw_text", a["raw"]), "nlp_text": a["raw"],
             "normalised_text": a["norm"], "normalisation_rules": a["normalisation"],
             "ml": {k: a["ml"][k] for k in ("algorithm", "intent", "confidence", "probabilities")},
             "slots": a["slots"], "family": a["family"], "quantity": a["quantity"], "budget": a["budget"],
             "category": a["category"], "language": a["language"], "tone": a["tone"], "sentiment": a["sentiment"],
             "cues": {k: v for k, v in a["cues"].items() if v},
         }
+    nlu = None
+    if a and a.get("raw") is not None:
+        # Separate representations: the raw input is kept for display/correction, the NLP copies
+        # are what the classifier and slot extractor actually used.
+        nlu = {"raw_text": a.get("raw_text", a["raw"]), "nlp_text": a["raw"], "normalized_text": a["norm"],
+               "detected_language": a["language"], "predicted_intent": intent, "extracted_slots": a["slots"]}
     return {
         "reply": reply,
+        "input": nlu,
         "intent": intent,
         "intent_source": source,
         "algorithm": (a or {}).get("ml", {}).get("algorithm") if a else None,
