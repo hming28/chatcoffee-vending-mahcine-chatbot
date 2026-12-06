@@ -36,9 +36,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 # --------------------------------------------------------------------------- sessions
-# The server keeps the authoritative dialogue state per kiosk session. The browser also
-# stores a copy so an order (and its preparation progress) survives a page refresh or
-# a server restart; a client copy is only used when the server has no state yet.
+# The server keeps the authoritative dialogue state per kiosk session. Every full page load
+# (browser refresh) and the in-app home/reset action start a NEW customer session: the
+# browser creates a new session id and asks the server to delete the previous one
+# (POST /api/session/reset), so an old conversation or order can never be restored.
 _SESSIONS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 _SESSIONS_LOCK = Lock()
 MAX_SESSIONS = 500
@@ -65,11 +66,16 @@ def lang_or_default(lang: Optional[str]) -> str:
 
 # --------------------------------------------------------------------------- schemas
 class ChatRequest(BaseModel):
-    message: str = Field("", max_length=config.MAX_UTTERANCE_CHARS)
+    message: str = Field("", max_length=config.MAX_UTTERANCE_CHARS)   # raw customer input, never rewritten
     session_id: str = "default"
     state: Optional[Dict[str, Any]] = None
-    ui_lang: str = "en"
+    ui_lang: str = "en"          # language of the interface and the assistant's reply only
     algorithm: Optional[str] = None
+    input_mode: str = "typed"    # "typed" | "voice" | "suggestion"
+
+
+class SessionResetRequest(BaseModel):
+    session_id: str = Field(..., max_length=64)
 
 
 class OrderRequest(BaseModel):
@@ -158,7 +164,10 @@ def recommend(max_price: Optional[float] = Query(None, gt=0, lt=1000), max_inclu
 @app.post("/api/chat")
 def chat(req: ChatRequest, debug: bool = False) -> dict:
     state = get_state(req.session_id, req.state)
-    result = dialogue.handle_message(req.message, state, req.algorithm)
+    # The customer's message is processed as given. For speech transcripts only, Kopitiam
+    # phonetic fixes ("copy oh" -> "kopi o") are applied to a separate NLP copy.
+    nlp_text = speech.apply_phonetic_fixes(req.message)[0] if req.input_mode == "voice" else None
+    result = dialogue.handle_message(req.message, state, req.algorithm, nlp_text=nlp_text)
     result["ui_lang"] = lang_or_default(req.ui_lang)
     result["server_time"] = dialogue.now_ms()
     result["state"] = state
@@ -167,6 +176,14 @@ def chat(req: ChatRequest, debug: bool = False) -> dict:
         # CHATCOFFEE_DEBUG=1 (developer facility) to receive them.
         result["debug"] = None
     return result
+
+
+@app.post("/api/session/reset")
+def session_reset(req: SessionResetRequest) -> dict:
+    """Forget a customer session (chat-related dialogue state, order, payment and preparation)."""
+    with _SESSIONS_LOCK:
+        existed = _SESSIONS.pop(req.session_id[:64], None) is not None
+    return {"status": "reset", "existed": existed}
 
 
 @app.post("/api/order")
@@ -190,10 +207,12 @@ def corrections(req: CorrectionRequest) -> JSONResponse:
 # --------------------------------------------------------------------------- speech
 @app.post("/api/transcribe")
 async def transcribe(file: UploadFile = File(...), engine: str = Form("whisper_multitrack"), lang: str = Form("")) -> JSONResponse:
+    # `lang` is accepted for older clients but deliberately ignored: the interface language must not
+    # decide how the customer's speech is recognised.
     if engine not in ("whisper_multitrack", "whisper_auto"):
         return JSONResponse(status_code=400, content={"status": "error", "code": "unknown_engine"})
     audio = await file.read()
-    result = await speech.transcribe(audio, file.filename or "speech.webm", file.content_type or "audio/webm", engine, ui_lang=lang)
+    result = await speech.transcribe(audio, file.filename or "speech.webm", file.content_type or "audio/webm", engine)
     status = 200 if result["status"] in ("success", "empty") else (503 if result.get("code") == "no_key" else 502)
     return JSONResponse(status_code=status, content=result)
 
