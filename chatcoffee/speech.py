@@ -26,6 +26,7 @@ to the browser. If no key is configured only the browser engine is offered.
 from __future__ import annotations
 
 import asyncio
+import difflib
 import os
 import re
 from typing import Dict, List, Optional, Tuple
@@ -286,20 +287,28 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dic
     return select_best_track(results)
 
 
+def _similarity(a: str, b: str) -> float:
+    """Character-level similarity (0..1) of two transcripts, ignoring case and punctuation (CJK kept)."""
+    f = lambda t: re.sub(r"[\W_]+", " ", (t or "").lower()).strip()
+    return difflib.SequenceMatcher(None, f(a), f(b)).ratio()
+
+
+SIMILAR_ENOUGH = 0.6   # below this a forced-language track is a different sentence, i.e. a translation
+
+
 def select_best_track(results: List[Tuple[str, str, Optional[str]]]) -> Dict[str, object]:
     """Choose the transcript from the (track, text, error) results of the four Whisper tracks.
 
-    * The interface language gives no bonus: only the audio-based transcripts and their domain score count.
-    * A track forced to Chinese on Latin-script speech (or forced to Malay/English on Chinese speech)
-      usually returns a TRANSLATION, not a transcription. The unforced "auto" track tells us which script was
-      actually spoken, so such candidates get a score penalty (listed in "rejected" as likely translations).
-    * Ties go to the unforced auto track.
+    The unforced "auto" track is what Whisper actually heard, so it is the default answer.
+    Forcing a language (ms / en / zh) makes Whisper TRANSLATE speech that is in another language
+    ("I want the cheapest drink" -> "Saya mahu minuman paling murah"), so a forced track may replace the
+    auto transcript only when
+      * it is a close re-hearing of the same sentence (same script, character similarity >= 0.6), and
+      * it lets the NLP understand MORE of the order (more coffee slots, e.g. "copy" -> "kopi").
+    The interface language plays no part. If the auto track is empty or a hallucination, the forced
+    tracks are compared by their domain score as before.
     """
     candidates, rejected, errors, any_ok = [], [], [], False
-    texts = {name: text for name, text, err in results if not err}
-    auto_text = texts.get("auto") or ""
-    auto_script = text_script(auto_text) if auto_text and not _is_hallucination(auto_text) else "none"
-    auto_words = set(_words(auto_text)) if auto_script != "none" else set()
     for name, text, err in results:
         if err:
             errors.append(f"{name}: {err}")
@@ -307,37 +316,44 @@ def select_best_track(results: List[Tuple[str, str, Optional[str]]]) -> Dict[str
         any_ok = True
         if not text or _is_hallucination(text):
             continue
-        script = text_script(text)
         score, info = score_candidate(text)
-        note = None
-        if name != "auto" and ((auto_script == "latin" and script == "cjk") or (auto_script == "cjk" and script == "latin")):
-            # Different script from the unforced track: most likely a translation. Penalised (not dropped),
-            # so a clearly better transcript can still win for mixed Chinese / Malay / English speech.
-            score -= 5.0
-            note = "script differs from auto track (likely translated)"
-            rejected.append({"track": name, "raw": text, "reason": note})
-        elif name != "auto" and auto_script == "latin" and script == "latin" and len(auto_words) >= 2:
-            # Same script but almost no shared words with the unforced track: most likely the forced
-            # language made Whisper translate (e.g. Malay speech on the English track).
-            words = set(_words(text))
-            overlap = len(words & auto_words) / max(1, len(words | auto_words))
-            if overlap < 0.2:
-                score -= 4.0
-                note = f"low word overlap with auto track ({overlap:.2f})"
         candidates.append({"track": name, "text": text, "nlp_text": info["fixed_text"], "raw": text,
-                           "score": round(score, 2), "changed": info["changed"], "note": note})
+                           "score": round(score, 2), "changed": info["changed"], "slots": info["slots"],
+                           "note": None})
     if not candidates:
         if any_ok:
             return {"status": "empty", "text": "", "message": "No speech detected"}
         return {"status": "error", "code": "all_tracks_failed", "message": "; ".join(errors)[:300]}
+
     priority = {"auto": 3, "ms": 2, "en": 1, "zh": 0}
-    candidates.sort(key=lambda c: (c["score"], priority[c["track"]]), reverse=True)
-    best = candidates[0]
-    # Review flag from real evidence only: another track in the SAME script (so not just a translation of a
-    # mixed-language sentence) heard different words and scored almost the same.
-    simple = lambda t: re.sub(r"[\W_]+", " ", t.lower()).strip()
-    rivals = [c for c in candidates[1:] if not c["note"] and text_script(c["raw"]) == text_script(best["raw"])]
-    needs_review = bool(rivals) and simple(rivals[0]["raw"]) != simple(best["raw"]) and best["score"] - rivals[0]["score"] < 1.0
+    auto = next((c for c in candidates if c["track"] == "auto"), None)
+    if auto is None:
+        candidates.sort(key=lambda c: (c["score"], priority[c["track"]]), reverse=True)
+        best, similar = candidates[0], candidates[1:]
+    else:
+        auto_script = text_script(auto["raw"])
+        similar = []
+        for c in candidates:
+            if c is auto:
+                continue
+            sim = _similarity(c["raw"], auto["raw"])
+            c["similarity"] = round(sim, 2)
+            if text_script(c["raw"]) != auto_script or sim < SIMILAR_ENOUGH:
+                c["note"] = "different sentence from the auto track (likely translated)"
+                rejected.append({"track": c["track"], "raw": c["raw"], "reason": c["note"]})
+            else:
+                similar.append(c)
+        better = [c for c in similar if len(c["slots"]) > len(auto["slots"])]
+        better.sort(key=lambda c: (len(c["slots"]), c["score"], priority[c["track"]]), reverse=True)
+        best = better[0] if better else auto
+        similar = [c for c in [auto] + similar if c is not best]
+    candidates.sort(key=lambda c: (c is best, c["score"]), reverse=True)
+
+    # Review flag from real evidence only: another close re-hearing of the same sentence would give
+    # the NLP a DIFFERENT order (different slot values).
+    needs_review = any(c["slots"] and best["slots"] and c["slots"] != best["slots"] for c in similar)
+    for c in candidates:
+        c.pop("slots", None)
     return {"status": "success", "text": best["raw"], "raw_text": best["raw"], "nlp_text": best["nlp_text"],
             "phonetic_fix": best["changed"], "best_track": best["track"], "needs_review": needs_review,
             "candidates": candidates, "rejected": rejected, "engine": "whisper-large-v3 (multi-track)"}
