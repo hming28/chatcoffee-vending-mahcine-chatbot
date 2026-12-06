@@ -167,7 +167,7 @@ def test_speech_select_best_track_penalizes_translations_and_hallucinations():
     ])
     assert res["status"] == "success"
     assert res["raw_text"] == "nak kopi ais kurang manis"
-    assert len(res["rejected"]) == 1 and res["rejected"][0]["track"] == "zh"
+    assert {r["track"] for r in res["rejected"]} == {"en", "zh"}
 
     empty = speech.select_best_track([
         ("auto", "Thank you for watching.", None),
