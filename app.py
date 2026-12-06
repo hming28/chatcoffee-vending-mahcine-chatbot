@@ -98,7 +98,7 @@ class CorrectionRequest(BaseModel):
 
 
 class TTSRequest(BaseModel):
-    text: str = Field(..., max_length=600)
+    text: str = Field(..., max_length=1200)
     lang: str = "en"
 
 
@@ -148,15 +148,27 @@ def menu(temperature: Optional[str] = None, group: Optional[str] = None) -> dict
     return {"items": KB.menu(temperature=temperature, group=group)}
 
 
+_ALLOWED_RECO_MODES = {
+    "signature", "beginner", "simple", "cheapest", "most_expensive",
+    "strong_caffeine", "mild_sweet", "refreshing", "warming",
+    "low_sugar", "low_calorie", "low_caffeine",
+}
+
+
 @app.get("/api/recommend")
 def recommend(max_price: Optional[float] = Query(None, gt=0, lt=1000), max_inclusive: bool = False,
               min_price: Optional[float] = Query(None, ge=0, lt=1000), min_inclusive: bool = False,
               group: Optional[str] = None, temperature: Optional[str] = None,
-              lactose_free: bool = False, low_sugar: bool = False) -> dict:
+              lactose_free: bool = False, low_sugar: bool = False,
+              low_calorie: bool = False, low_caffeine: bool = False,
+              gluten_free: bool = False, reco_mode: Optional[str] = None) -> dict:
     flt = {"max_price": max_price, "max_inclusive": max_inclusive, "min_price": min_price,
            "min_inclusive": min_inclusive, "group": group if group in ("coffee", "tea", "malt") else "all",
            "temperature": temperature if temperature in ("Hot", "Iced") else None,
-           "lactose_free": lactose_free, "low_sugar": low_sugar}
+           "lactose_free": lactose_free, "low_sugar": low_sugar,
+           "low_calorie": low_calorie, "low_caffeine": low_caffeine,
+           "gluten_free": gluten_free,
+           "reco_mode": reco_mode if reco_mode in _ALLOWED_RECO_MODES else None}
     return {"filter": flt, "items": KB.recommend(**flt)}
 
 

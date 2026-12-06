@@ -42,7 +42,7 @@ def extract_slots(text: str) -> Dict[str, str]:
           or re.search(r"\b(?:americano|american\s+coffee|amerikano)\b", t_low)):
         slots["base_drink"] = "Americano"
         slots["milk_type"] = "None"
-    elif "咖啡" in text or re.search(r"\b(?:kopi|coffee)\b", t_low):
+    elif re.search(r"咖啡(?!因)", text) or re.search(r"\b(?:kopi|coffee)\b", t_low):
         slots["base_drink"] = "Kopi"
     elif "奶茶" in text or "茶" in text or re.search(r"\b(?:teh|tea)\b", t_low):
         slots["base_drink"] = "Teh"
@@ -58,29 +58,39 @@ def extract_slots(text: str) -> Dict[str, str]:
     )
     has_warm_zh = bool(re.search(r"温的|温饮|温一点|微温|喝温", text)
                        or ("温" in text and not any(w in text for w in ["温度", "室温", "气温", "保温"])))
+    t_no_weather = re.sub(
+        r"\b(?:hot\s+weather|so\s+hot|too\s+hot|warm\s+weather|cuaca\s+panas|hari\s+panas|panasnya|cold\s+weather|cuaca\s+sejuk)\b",
+        " ", t_low,
+    )
+    text_no_weather = re.sub(r"天气热|好热|天热|好冷|冷天", " ", text)
     if has_hot_negation:
         slots["temperature"] = "Iced"
-    elif has_warm_zh or re.search(r"\b(?:suam|warm)\b", t_low):
+    elif has_warm_zh or re.search(r"\b(?:suam|warm)\b", t_no_weather):
         slots["temperature"] = "Hot"
         slots["temp_detail"] = "Warm"
-    elif "热" in text or "熱" in text or re.search(r"\b(?:panas|hot)\b", t_low):
+    elif "热" in text_no_weather or "熱" in text_no_weather or re.search(r"\b(?:panas|hot)\b", t_no_weather):
         slots["temperature"] = "Hot"
         slots["temp_detail"] = "Hot"
     elif has_ice_negation:
         slots["temperature"] = "Hot"
         slots["temp_detail"] = "Hot"
-    elif ("冰" in text or "冻" in text or "凍" in text or "冷" in text or re.search(r"\bikat\s+tepi\b", t_low)
-          or (re.search(r"\b(?:peng|ping|ice|iced|ais|sejuk|dingin|cold)\b", t_low) and not re.search(r"\b(?:price|pricing)\b", t_low))):
+    elif ("冰" in text_no_weather or "冻" in text_no_weather or "凍" in text_no_weather or "冷" in text_no_weather
+          or re.search(r"\bikat\s+tepi\b", t_low)
+          or (re.search(r"\b(?:peng|ping|ice|iced|ais|sejuk|dingin|cold)\b", t_no_weather) and not re.search(r"\b(?:price|pricing)\b", t_low))):
         slots["temperature"] = "Iced"
 
     if ("去冰" in text or "走冰" in text or "无冰" in text or
-            re.search(r"\b(?:kosong (?:ais|ice)|tanpa (?:ais|ice)|no (?:ais|ice)|(?:tak|tidak|x)\s*(?:nak|mau)\s*(?:ais|ice)|xnak\s*(?:ais|ice))\b", t_low)):
+            re.search(r"\b(?:kosong\s+(?:ais|ice)|tanpa\s+(?:ais|ice)|no\s+(?:ais|ice)|remove\s+(?:the\s+)?(?:ais|ice)|(?:tak|tidak|x)\s*(?:nak|mau)\s*(?:ais|ice)|xnak\s*(?:ais|ice))\b", t_low)):
         slots["temperature"] = "Iced"
         slots["ice_level"] = "No Ice"
     elif ("少冰" in text or "微冰" in text or
-          re.search(r"\b(?:kurang (?:ais|ice)|less (?:ais|ice)|(?:sikit|sedikit) (?:ais|ice)|tak nak banyak (?:ais|ice))\b", t_low)):
+          re.search(r"\b(?:kurang\s+(?:ais|ice)|less\s+(?:ais|ice)|(?:sikit|sedikit)\s+(?:ais|ice)|tak\s+nak\s+banyak\s+(?:ais|ice))\b", t_low)):
         slots["temperature"] = "Iced"
         slots["ice_level"] = "Less Ice"
+    elif ("正常冰" in text or "普通冰" in text or "多冰" in text or "加冰" in text or
+          re.search(r"\b(?:normal\s+(?:ais|ice)|regular\s+(?:ais|ice)|standard\s+(?:ais|ice)|(?:ais|ice)\s+biasa|extra\s+(?:ais|ice)|more\s+(?:ais|ice)|(?:banyak|lebih)\s+(?:ais|ice))\b", t_low)):
+        slots["temperature"] = "Iced"
+        slots["ice_level"] = "Normal Ice"
 
     # Sweetness
     if ("无糖" in text or "無糖" in text or "走糖" in text or "不要糖" in text or
@@ -109,11 +119,16 @@ def extract_slots(text: str) -> Dict[str, str]:
         slots["milk_type"] = "Evaporated Milk"
     elif ("乌" in text or "黑咖啡" in text or "不加奶" in text or "不要奶" in text or "无奶" in text or
           re.search(r"\b(?:kopi|coffee|teh|tea|cham|milo|neslo|white\s+coffee)(?:\s+(?:panas|hot|ais|ice|iced|peng|suam))?\s*o\b|"
-                    r"\b(?:no milk|without milk|tanpa susu|black|(?:tak|tidak|x)\s*(?:nak|mau|mahu|payah|perlu)\s*susu|xnak susu|dairy free)\b", t_low)
+                    r"\b(?:no\s+milk|without\s+milk|tanpa\s+susu|tiada\s+susu|takde\s+susu|black|"
+                    r"(?:tak|tidak|x)\s*(?:nak|mau|mahu|payah|perlu|ada|guna|pakai)\s*susu|"
+                    r"jangan\s+(?:letak|tambah)\s+susu|xnak\s+susu|dairy\s+free)\b", t_low)
           or re.match(r"^\s*o\s*$", t_low)):
         slots["milk_type"] = "None"
-    elif ("炼奶" in text or "炼乳" in text or "拉茶" in text or
-          re.search(r"\b(?:condensed|susu pekat|susu biasa|normal milk|with milk)\b", t_low)):
+    elif ("炼奶" in text or "炼乳" in text or "拉茶" in text or "加奶" in text or "要奶" in text or
+          re.search(r"\b(?:condensed|susu\s+pekat|susu\s+biasa|normal\s+milk|with\s+milk|"
+                    r"(?:kopi|coffee|teh|tea|cham|milo|neslo|white\s+coffee)\s+susu|"
+                    r"(?:ada|guna|pakai|tambah|letak|nak|campur)\s+susu|"
+                    r"(?:add|put|use)\s+milk)\b", t_low)):
         slots["milk_type"] = "Condensed Milk"
     return slots
 
@@ -122,40 +137,85 @@ def extract_slots(text: str) -> Dict[str, str]:
 # 2. Quantity
 # ---------------------------------------------------------------------------
 _NUM_WORDS = {
-    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
-    "satu": 1, "se": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6,
-    "一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6,
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "satu": 1, "se": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6, "tujuh": 7, "lapan": 8, "sembilan": 9, "sepuluh": 10,
+    "一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
 }
-_DRINK_WORD = (r"(?:kopi|coffee|coffees|teh|tea|teas|cham|milo|neslo|americano|americanos|white coffee|limau|lemon tea|"
+_DRINK_WORD = (r"(?:kopi|coffee|coffees|teh|tea|teas|cham|milo|neslo|americano|americanos|white\s+coffee|limau|lemon\s+tea|"
                r"drinks?|minuman|air|lattes?)")
+_NUM_TOKEN = r"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|satu|dua|tiga|empat|lima|enam|tujuh|lapan|sembilan|sepuluh)"
 
 
-def extract_quantity(text: str) -> Optional[int]:
+def _parse_num(tok: str) -> Optional[int]:
+    tok = tok.strip().lower()
+    if tok.isdigit():
+        val = int(tok)
+        return val if val >= 1 else None
+    return _NUM_WORDS.get(tok)
+
+
+def extract_quantity(text: str, allow_standalone: bool = False) -> Optional[int]:
     """Return the number of cups requested, or None when no quantity is mentioned."""
     t = text.lower()
-    # Remove prices first so "RM 2" is never read as two cups.
-    t = re.sub(r"rm\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:ringgit|块|元|令吉)", " ", t)
-    m = re.search(r"(\d+)\s*(?:x\s*)?(?:cups?|cawan|gelas|杯)", t)
+    # Remove prices, percentages and nutrition numbers so "RM 2" or "50%" is never read as cups.
+    t = re.sub(r"rm\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:ringgit|块|元|令吉|%|percent|kcal|cal|kalori|mg|g\b)", " ", t)
+    m = re.search(r"(\d{1,2})\s*(?:x\s*)?(?:cups?|cawan|gelas|杯)", t)
     if m:
-        return int(m.group(1))
-    m = re.search(r"([一两二三四五六])\s*杯", text)
+        return _parse_num(m.group(1))
+    m = re.search(r"([一两二三四五六七八九十])\s*杯", text)
     if m:
         return _NUM_WORDS[m.group(1)]
-    m = re.search(r"\b(one|two|three|four|five|six|satu|dua|tiga|empat|lima|enam)\s+(?:cups?|cawan|gelas|glass(?:es)?)\b", t)
+    m = re.search(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|satu|dua|tiga|empat|lima|enam)\s+(?:cups?|cawan|gelas|glass(?:es)?)\b", t)
     if m:
         return _NUM_WORDS[m.group(1)]
     m = re.search(r"\bse(?:cawan|gelas)\b", t)
     if m:
         return 1
-    m = re.search(r"\b(\d)\s*(?:x\s*)?" + _DRINK_WORD + r"\b", t)
+    m = re.search(r"\b(?:make\s+it|change\s+(?:it\s+)?to|set\s+(?:quantity\s+)?to|tukar\s+(?:jadi|kepada)|jadikan|qty|quantity|kuantiti)\s+" + _NUM_TOKEN + r"(?!\s*(?:rm|ringgit|%|sugar|gula))\b", t)
     if m:
-        return int(m.group(1))
-    m = re.search(r"\b(two|three|four|five|six|dua|tiga|empat|lima|enam)\s+" + _DRINK_WORD + r"\b", t)
+        return _parse_num(m.group(1))
+    m = re.search(r"\b(\d{1,2})\s*(?:x\s*)?" + _DRINK_WORD + r"\b", t)
+    if m:
+        return _parse_num(m.group(1))
+    m = re.search(r"\b(one|two|three|four|five|six|satu|dua|tiga|empat|lima|enam)\s+" + _DRINK_WORD + r"\b", t)
     if m:
         return _NUM_WORDS[m.group(1)]
-    m = re.search(_DRINK_WORD + r"[^0-9]{0,25}?\b(satu|dua|tiga|empat|lima)\b", t)
+    m = re.search(_DRINK_WORD + r"[^0-9]{0,25}?\b(satu|dua|tiga|empat|lima|enam)\b", t)
     if m:
         return _NUM_WORDS[m.group(1)]
+    if allow_standalone:
+        m = re.fullmatch(r"\s*" + _NUM_TOKEN + r"(?:\s+(?:please|pls|je|lah|cups?|cawan|gelas))?\s*[!.]*", t)
+        if m:
+            return _parse_num(m.group(1))
+        m_zh = re.fullmatch(r"\s*([一两二三四五六七八九十])\s*[!。.]*", text.strip())
+        if m_zh:
+            return _NUM_WORDS[m_zh.group(1)]
+    return None
+
+
+def extract_quantity_delta(text: str) -> Optional[int]:
+    """Return a relative cup-count adjustment (+1, -1, etc.) when requested."""
+    t = text.lower().strip()
+    m = re.search(r"\b(?:add|tambah)\s+(\d{1,2}|one|two|three|satu|dua|tiga)\s+(?:more|lagi)\b", t)
+    if m:
+        return _parse_num(m.group(1))
+    m = re.search(r"\b(\d{1,2}|one|two|satu|dua)\s+(?:more|lagi)(?:\s+(?:cups?|cawan|gelas))?\b", t)
+    if m:
+        return _parse_num(m.group(1))
+    m = re.search(r"\b(?:add\s+another(?:\s+cup)?|another\s+one|tambah\s+lagi|lagi\s+satu)\b", t)
+    if m:
+        return 1
+    m_zh = re.search(r"(?:加|再来)\s*(\d{1,2}|[一两二三])\s*杯", text)
+    if m_zh:
+        return _parse_num(m_zh.group(1))
+    m = re.search(r"\b(?:remove|minus|kurang(?:kan)?|less)\s+(\d{1,2}|one|two|satu|dua)\s*(?:cups?|cawan|gelas)\b|\b(?:minus|kurang(?:kan)?)\s+(\d{1,2}|one|two|satu|dua)\b", t)
+    if m:
+        val = _parse_num(m.group(1) or m.group(2))
+        return -val if val else None
+    m_zh = re.search(r"(?:减|少)\s*(\d{1,2}|[一两二三])\s*杯", text)
+    if m_zh:
+        val = _parse_num(m_zh.group(1))
+        return -val if val else None
     return None
 
 
@@ -248,9 +308,9 @@ def extract_category(text: str) -> Optional[str]:
     t = text.lower()
     if re.search(r"\b(?:milo|malt|chocolate|coklat|neslo)\b", t) or "美禄" in text or "巧克力" in text:
         return "malt"
-    if re.search(r"\b(?:tea|teas|teh|limau)\b", t) or ("茶" in text and "咖啡" not in text):
+    if re.search(r"\b(?:tea|teas|teh|limau)\b", t) or ("茶" in text and not re.search(r"咖啡(?!因)", text)):
         return "tea"
-    if re.search(r"\b(?:coffee|coffees|kopi|americano|espresso)\b", t) or "咖啡" in text:
+    if re.search(r"\b(?:coffee|coffees|cofee|coffe|kopi|americano|amerikano|espresso|expresso)\b", t) or re.search(r"咖啡(?!因)", text):
         return "coffee"
     return None
 

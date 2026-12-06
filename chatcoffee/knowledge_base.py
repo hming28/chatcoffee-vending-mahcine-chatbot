@@ -265,12 +265,17 @@ class KnowledgeBase:
     def recommend(self, max_price: Optional[float] = None, max_inclusive: bool = False,
                   min_price: Optional[float] = None, min_inclusive: bool = False,
                   group: Optional[str] = None, temperature: Optional[str] = None,
-                  lactose_free: bool = False, low_sugar: bool = False) -> List[dict]:
+                  lactose_free: bool = False, low_sugar: bool = False,
+                  low_calorie: bool = False, low_caffeine: bool = False,
+                  gluten_free: bool = False, reco_mode: Optional[str] = None) -> List[dict]:
         """Products that satisfy every constraint, one (best-fitting) variant per family.
 
         Prices are compared numerically using the KB price_rm column:
         'below RM10' keeps only price < 10.00; 'within RM10' keeps price <= 10.00.
         """
+        def num_or(val, fallback: float) -> float:
+            return fallback if pd.isna(val) else float(val)
+
         def ok(r: dict) -> bool:
             p = r["price_rm"]
             if max_price is not None and (p > max_price if max_inclusive else p >= max_price):
@@ -281,10 +286,18 @@ class KnowledgeBase:
                 return False
             if lactose_free and r["contains_lactose"]:
                 return False
+            if gluten_free and r["contains_gluten"]:
+                return False
             if low_sugar and (pd.isna(r["sugars_g"]) or r["sugars_g"] > 8):
+                return False
+            if low_calorie and (pd.isna(r["calories"]) or r["calories"] > 70):
+                return False
+            if low_caffeine and (pd.isna(r["caffeine_mg"]) or r["caffeine_mg"] > 50):
                 return False
             return True
 
+        health_sorted = bool((low_sugar or low_calorie or reco_mode in ("low_sugar", "low_calorie"))
+                             and reco_mode != "cheapest")
         cards = []
         for fam in self.families.values():
             if group and group != "all" and group not in fam.groups:
@@ -293,13 +306,97 @@ class KnowledgeBase:
             if not candidates:
                 continue
             default = fam.default_row(temperature)
-            if default in candidates:
+            if reco_mode == "cheapest":
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (
+                        r["price_rm"],
+                        num_or(r["sugars_g"], 999.0) if (low_sugar or low_calorie) else 0.0,
+                        r["sweetness_level"] != "Normal",
+                        MILK_ORDER.index(r["milk_type"]),
+                    ),
+                )[0]
+            elif health_sorted:
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (
+                        num_or(r["sugars_g"], 999.0),
+                        num_or(r["calories"], 999.0),
+                        0 if r["milk_type"] == "None" else (1 if r["milk_type"] == "Evaporated Milk" else 2),
+                        r["price_rm"],
+                    ),
+                )[0]
+            elif reco_mode == "most_expensive":
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (-r["price_rm"], r["sweetness_level"] != "Normal", MILK_ORDER.index(r["milk_type"])),
+                )[0]
+            elif reco_mode == "strong_caffeine":
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (-num_or(r["caffeine_mg"], 0.0), r["sweetness_level"] != "Normal", r["price_rm"]),
+                )[0]
+            elif reco_mode == "mild_sweet":
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (
+                        0 if str(r.get("bitter_level", "")).lower() == "low" else 1,
+                        MILK_ORDER.index(r["milk_type"]),
+                        0 if r["sweetness_level"] == "Normal" else 1,
+                        r["price_rm"],
+                    ),
+                )[0]
+            elif reco_mode == "low_caffeine":
+                pick = sorted(
+                    candidates,
+                    key=lambda r: (
+                        0 if "coffee" not in fam.groups else 1,
+                        num_or(r["caffeine_mg"], 999.0),
+                        r["sweetness_level"] != "Normal",
+                        MILK_ORDER.index(r["milk_type"]),
+                        r["price_rm"],
+                    ),
+                )[0]
+            elif default in candidates:
                 pick = default
             else:
                 pick = sorted(candidates, key=lambda r: (r["sweetness_level"] != "Normal",
                                                          MILK_ORDER.index(r["milk_type"]), r["price_rm"]))[0]
             cards.append(self.to_card(pick))
-        cards.sort(key=lambda c: (c["price_rm"], c["name"]))
+
+        if reco_mode == "cheapest":
+            cards.sort(key=lambda c: (
+                c["price_rm"],
+                c["sugars_g"] if (low_sugar or low_calorie) and c["sugars_g"] is not None else 0.0,
+                c["name"],
+            ))
+        elif health_sorted:
+            cards.sort(key=lambda c: (
+                c["sugars_g"] if c["sugars_g"] is not None else 999.0,
+                c["calories"] if c["calories"] is not None else 999.0,
+                c["price_rm"],
+                c["name"],
+            ))
+        elif reco_mode == "most_expensive":
+            cards.sort(key=lambda c: (-c["price_rm"], c["name"]))
+        elif reco_mode == "strong_caffeine":
+            cards.sort(key=lambda c: (-(c["caffeine_mg"] or 0.0), c["price_rm"], c["name"]))
+        elif reco_mode == "low_caffeine":
+            cards.sort(key=lambda c: (0 if "coffee" not in c["groups"] else 1, c["caffeine_mg"] if c["caffeine_mg"] is not None else 999.0, c["price_rm"]))
+        elif reco_mode == "mild_sweet":
+            order = ["milo", "teh", "neslo", "white coffee", "teh limau", "cham", "kopi", "americano"]
+            cards.sort(key=lambda c: (order.index(c["family"]) if c["family"] in order else 99, c["price_rm"]))
+        elif reco_mode == "signature":
+            order = ["kopi", "teh", "cham", "white coffee", "teh limau", "milo", "neslo", "americano"]
+            cards.sort(key=lambda c: (order.index(c["family"]) if c["family"] in order else 99, c["price_rm"]))
+        elif reco_mode == "beginner":
+            order = ["white coffee", "milo", "teh", "kopi", "cham", "teh limau", "neslo", "americano"]
+            cards.sort(key=lambda c: (order.index(c["family"]) if c["family"] in order else 99, c["price_rm"]))
+        elif reco_mode == "simple":
+            order = ["kopi", "teh", "teh limau", "milo", "cham", "white coffee", "neslo", "americano"]
+            cards.sort(key=lambda c: (order.index(c["family"]) if c["family"] in order else 99, c["price_rm"]))
+        else:
+            cards.sort(key=lambda c: (c["price_rm"], c["name"]))
         return cards
 
     # ------------------------------------------------------------ presentation

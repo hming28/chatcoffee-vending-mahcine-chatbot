@@ -29,6 +29,10 @@ LABELS: Dict[str, Text] = {
     "Normal Ice": {"en": "Normal ice", "ms": "Ais biasa", "zh": "正常冰"},
     "Less Ice": {"en": "Less ice", "ms": "Kurang ais", "zh": "少冰"},
     "No Ice": {"en": "No ice", "ms": "Tanpa ais", "zh": "去冰"},
+    "ice_level": {"en": "ice level", "ms": "tahap ais", "zh": "冰量"},
+    "temp_detail": {"en": "serving warmth", "ms": "kepanasan", "zh": "热饮温度"},
+    "quantity": {"en": "quantity", "ms": "kuantiti", "zh": "数量"},
+    "dairy_solids": {"en": "Dairy solids (lactose)", "ms": "Pepejal tenusu (laktosa)", "zh": "乳制品成分（乳糖）"},
     "temperature": {"en": "hot/iced choice", "ms": "pilihan panas/ais", "zh": "冷热选择"},
     "sweetness_level": {"en": "sweetness", "ms": "tahap manis", "zh": "甜度"},
     "milk_type": {"en": "milk option", "ms": "pilihan susu", "zh": "奶类选择"},
@@ -58,24 +62,69 @@ T: Dict[str, Text] = {
         "zh": "不客气！祝您喝得愉快。",
     },
     "ask_drink": {
-        "en": "What would you like to drink? We have Kopi, Teh, Cham, Milo, White Coffee, Neslo, Teh O Limau and Americano.",
-        "ms": "Nak minum apa? Kami ada Kopi, Teh, Cham, Milo, White Coffee, Neslo, Teh O Limau dan Americano.",
-        "zh": "请问想喝什么？我们有 Kopi、Teh、Cham、Milo、White Coffee、Neslo、Teh O Limau 和 Americano。",
+        "en": "What would you like to drink? We have Kopi (from RM 3.20), Teh (RM 3.20), Teh O Limau (RM 3.20), Milo (RM 3.20), Cham (RM 3.70), Neslo (RM 3.70), White Coffee (RM 4.30) and Americano (RM 5.00). Tell me a drink name or ask for a recommendation!",
+        "ms": "Nak minum apa? Kami ada Kopi (dari RM 3.20), Teh (RM 3.20), Teh O Limau (RM 3.20), Milo (RM 3.20), Cham (RM 3.70), Neslo (RM 3.70), White Coffee (RM 4.30) dan Americano (RM 5.00). Beritahu minuman atau minta cadangan!",
+        "zh": "请问想喝什么？我们有 Kopi（RM 3.20 起）、Teh（RM 3.20）、Teh O Limau（RM 3.20）、Milo（RM 3.20）、Cham（RM 3.70）、Neslo（RM 3.70）、White Coffee（RM 4.30）和 Americano（RM 5.00）。可以直接点单或让我推荐！",
     },
     "ask_temperature": {
-        "en": "{name} - would you like it hot or iced?",
-        "ms": "{name} - nak panas atau ais?",
-        "zh": "{name}——要热的还是冰的？",
+        "en": "{name} — Hot starts from RM {hot_price}, Iced starts from RM {iced_price}.{prefs_note} Would you like it Hot or Iced?",
+        "ms": "{name} — Panas bermula dari RM {hot_price}, Ais dari RM {iced_price}.{prefs_note} Nak panas atau ais?",
+        "zh": "{name}——热饮 RM {hot_price} 起，冰饮 RM {iced_price} 起。{prefs_note}请问要热的还是冰的？",
+    },
+    "classic_kopi_note": {
+        "en": "Classic Kopi is traditional Malaysian black coffee with condensed milk (or choose evaporated/no milk).",
+        "ms": "Kopi klasik ialah kopi hitam tradisional Malaysia dengan susu pekat (atau pilih susu cair/tanpa susu).",
+        "zh": "经典 Kopi 是马来西亚传统咖啡配炼奶（也可选淡奶或无奶）。",
     },
     "order_summary": {
-        "en": "Got it: {qty} x {name} ({options}). Total RM {total}. Say \"pay\" or tap Review Order when you're ready.",
-        "ms": "Baik: {qty} x {name} ({options}). Jumlah RM {total}. Sebut \"bayar\" atau tekan Semak Pesanan bila sedia.",
-        "zh": "好的：{qty} 杯 {name}（{options}）。合计 RM {total}。准备好后请说“付款”或点击“查看订单”。",
+        "en": "Got it: {qty} x {name} ({options}). Price: RM {unit} each, total RM {total}. Nutrition: {calories} kcal, {sugar} g sugar, {caffeine} mg caffeine · Allergens: {allergens}. {next_prompt}",
+        "ms": "Baik: {qty} x {name} ({options}). Harga: RM {unit} seunit, jumlah RM {total}. Nutrisi: {calories} kcal, {sugar} g gula, {caffeine} mg kafein · Alergen: {allergens}. {next_prompt}",
+        "zh": "好的：{qty} 杯 {name}（{options}）。单价 RM {unit}，合计 RM {total}。营养：{calories} 千卡，糖 {sugar} 克，咖啡因 {caffeine} 毫克 · 过敏原：{allergens}。{next_prompt}",
     },
     "order_updated": {
-        "en": "Updated: {qty} x {name} ({options}). Total RM {total}.",
-        "ms": "Dikemas kini: {qty} x {name} ({options}). Jumlah RM {total}.",
-        "zh": "已更新：{qty} 杯 {name}（{options}）。合计 RM {total}。",
+        "en": "Updated: {qty} x {name} ({options}). Price: RM {unit} each, total RM {total}. Nutrition: {calories} kcal, {sugar} g sugar, {caffeine} mg caffeine · Allergens: {allergens}. {next_prompt}",
+        "ms": "Dikemas kini: {qty} x {name} ({options}). Harga: RM {unit} seunit, jumlah RM {total}. Nutrisi: {calories} kcal, {sugar} g gula, {caffeine} mg kafein · Alergen: {allergens}. {next_prompt}",
+        "zh": "已更新：{qty} 杯 {name}（{options}）。单价 RM {unit}，合计 RM {total}。营养：{calories} 千卡，糖 {sugar} 克，咖啡因 {caffeine} 毫克 · 过敏原：{allergens}。{next_prompt}",
+    },
+    "prompt_milk_type": {
+        "en": "Milk options for {family}: {choices}. Which milk would you like, or say \"ok\" to pay?",
+        "ms": "Pilihan susu untuk {family}: {choices}. Nak susu apa, atau sebut \"ok\" untuk bayar?",
+        "zh": "{family} 可选奶类：{choices}。想选哪种奶，或说“ok”直接付款？",
+    },
+    "prompt_sweetness_level": {
+        "en": "Sweetness options: {choices}. Any sugar preference, or say \"ok\" to pay?",
+        "ms": "Pilihan manis: {choices}. Nak tahap manis apa, atau sebut \"ok\" untuk bayar?",
+        "zh": "甜度可选：{choices}。需要调整甜度吗？或说“ok”直接付款？",
+    },
+    "prompt_ice_level": {
+        "en": "Ice options: Normal Ice, Less Ice or No Ice? (Or say \"ok\" to pay.)",
+        "ms": "Pilihan ais: Ais Biasa, Kurang Ais atau Tanpa Ais? (Atau sebut \"ok\" untuk bayar.)",
+        "zh": "冰量可选：正常冰、少冰或去冰？（或说“ok”直接付款。）",
+    },
+    "prompt_temp_detail": {
+        "en": "Serving warmth: Hot or Warm? (Or say \"ok\" to pay.)",
+        "ms": "Kepanasan: Panas atau Suam? (Atau sebut \"ok\" untuk bayar.)",
+        "zh": "温度可选：热或温？（或说“ok”直接付款。）",
+    },
+    "prompt_quantity": {
+        "en": "How many cups (1-{max})? Or say \"ok\" to proceed to payment.",
+        "ms": "Berapa cawan (1-{max})? Atau sebut \"ok\" untuk teruskan ke pembayaran.",
+        "zh": "请问需要几杯（1-{max} 杯）？或说“ok”前往付款。",
+    },
+    "prompt_confirm": {
+        "en": "Say \"confirm\" or \"pay\" to proceed to payment, or tell me what you'd like to change.",
+        "ms": "Sebut \"sahkan\" atau \"bayar\" untuk terus ke pembayaran, atau beritahu jika mahu ubah apa-apa.",
+        "zh": "说“确认”或“付款”即可前往支付，或告诉我还想修改什么。",
+    },
+    "extra_ice_note": {
+        "en": "Note: Normal Ice is already our full standard ice level.",
+        "ms": "Nota: Ais Biasa ialah tahap ais penuh standard kami.",
+        "zh": "提示：正常冰已是本机最高标准冰量。",
+    },
+    "out_of_menu_milk_note": {
+        "en": "Note: this kiosk only offers Condensed Milk, Evaporated Milk or No Milk (no oat/soy/fresh milk).",
+        "ms": "Nota: kiosk ini hanya menyediakan Susu Pekat, Susu Cair atau Tanpa Susu (tiada susu oat/soya/segar).",
+        "zh": "提示：本机仅提供炼奶、淡奶或无奶（暂不提供燕麦奶/豆奶/鲜奶）。",
     },
     "adjusted": {
         "en": "Note: {family} is not available with that {slots}, so I picked the closest option on our menu.",
@@ -118,9 +167,9 @@ T: Dict[str, Text] = {
         "zh": "您当前的订单：{qty} 杯 {name}，合计 RM {total}。",
     },
     "reco_results": {
-        "en": "I found {count} {group}{constraint}. They're on the screen - tap Select on the one you like.",
-        "ms": "Saya jumpa {count} {group}{constraint}. Lihat di skrin - tekan Pilih pada yang anda suka.",
-        "zh": "为您找到 {count} 款{group}{constraint}，已显示在屏幕上，点“选择”即可。",
+        "en": "I found {count} {group}{constraint}. {picks} Tap Select on the screen to customise.",
+        "ms": "Saya jumpa {count} {group}{constraint}. {picks} Tekan Pilih pada skrin untuk ubah suai.",
+        "zh": "为您找到 {count} 款{group}{constraint}。{picks} 可在屏幕上点击“选择”进行定制。",
     },
     "reco_none": {
         "en": "Sorry, none of our {group} are{constraint}. The cheapest is {cheapest} at RM {cheapest_price}. You can change the budget on the screen.",
@@ -128,14 +177,74 @@ T: Dict[str, Text] = {
         "zh": "抱歉，没有符合条件的{group}{constraint}。最便宜的是 {cheapest}，RM {cheapest_price}。您可以在屏幕上调整预算。",
     },
     "reco_healthy": {
-        "en": "Here are lower-sugar choices (8 g sugar or less) from our menu.",
-        "ms": "Ini pilihan rendah gula (8 g gula atau kurang) daripada menu kami.",
-        "zh": "以下是菜单中含糖量较低（8 克或以下）的选择。",
+        "en": "Here are lower-sugar choices (8 g sugar or less), ranked lowest sugar & calories first.",
+        "ms": "Ini pilihan rendah gula (8 g gula atau kurang), disusun daripada gula & kalori terendah.",
+        "zh": "以下是低糖饮品（含糖 8 克或以下），按糖分和热量从低到高排列。",
+    },
+    "reco_low_calorie": {
+        "en": "Here are our lightest low-calorie choices (70 kcal or less), ranked lowest calories first.",
+        "ms": "Ini pilihan paling rendah kalori (70 kcal atau kurang), disusun daripada kalori terendah.",
+        "zh": "以下是低热量轻盈之选（70 千卡或以下），按热量从低到高排列。",
     },
     "reco_lactose_free": {
-        "en": "Here are drinks without milk/lactose, according to our menu data.",
-        "ms": "Ini minuman tanpa susu/laktosa, berdasarkan data menu kami.",
-        "zh": "根据菜单资料，以下饮品不含牛奶/乳糖。",
+        "en": "Here are strictly dairy-free & lactose-free drinks (excluding Milo and Neslo, which contain dairy solids).",
+        "ms": "Ini minuman bebas tenusu & laktosa sepenuhnya (tidak termasuk Milo dan Neslo yang mengandungi pepejal tenusu).",
+        "zh": "以下是完全不含乳制品/乳糖的饮品（已排除本身含乳粉的 Milo 和 Neslo）。",
+    },
+    "reco_gluten_free": {
+        "en": "Here are gluten-free choices (all drinks except Milo and Neslo, which contain barley malt).",
+        "ms": "Ini pilihan bebas gluten (semua minuman kecuali Milo dan Neslo yang mengandungi malt barli).",
+        "zh": "以下是无麸质饮品（除含大麦麦芽的 Milo 和 Neslo 外均可选择）。",
+    },
+    "reco_low_caffeine": {
+        "en": "We don't have 0 mg decaf drinks, so here are our lightest-caffeine, non-coffee picks (Milo has the lowest at 25 mg, Teh & Teh O Limau have 50 mg).",
+        "ms": "Kami tiada minuman 0 mg kafein, jadi ini pilihan bukan kopi paling rendah kafein (Milo paling rendah 25 mg, Teh & Teh O Limau 50 mg).",
+        "zh": "本机暂不提供 0 毫克无因饮品，以下是非咖啡的低咖啡因选择（Milo 最低仅 25 毫克，Teh 和 Teh O Limau 为 50 毫克）。",
+    },
+    "reco_signature": {
+        "en": "Here are our Malaysian Kopitiam signature favourites!",
+        "ms": "Ini minuman signature Kopitiam kegemaran ramai!",
+        "zh": "为您推荐马来西亚南洋茶室招牌饮品！",
+    },
+    "reco_beginner": {
+        "en": "For first-timers, these smooth classic Kopitiam picks are great to start with:",
+        "ms": "Untuk yang baru pertama kali cuba, ini pilihan klasik yang paling sesuai:",
+        "zh": "如果是第一次尝试，以下经典顺口的人气饮品最适合入门：",
+    },
+    "reco_simple": {
+        "en": "Here are our classic, simple Kopitiam drinks:",
+        "ms": "Ini minuman Kopitiam klasik yang paling mudah & ringkas:",
+        "zh": "以下是本机经典简单的南洋传统饮品：",
+    },
+    "reco_cheapest": {
+        "en": "Here are our most affordable drinks, starting from RM 3.20:",
+        "ms": "Ini minuman paling murah kami, bermula dari RM 3.20:",
+        "zh": "以下是最实惠的饮品，RM 3.20 起：",
+    },
+    "reco_most_expensive": {
+        "en": "Here are our highest-priced premium & iced picks:",
+        "ms": "Ini pilihan minuman berharga tertinggi kami:",
+        "zh": "以下是价格最高的几款冰饮/精选饮品：",
+    },
+    "reco_strong_caffeine": {
+        "en": "Need an energy boost? Here are our strongest, highest-caffeine picks:",
+        "ms": "Perlukan tenaga? Ini pilihan paling pekat dan tinggi kafein:",
+        "zh": "需要提神吗？以下是咖啡因含量最高的几款饮品：",
+    },
+    "reco_mild_sweet": {
+        "en": "Not a fan of bitter drinks? Here are smooth, milder & creamy picks:",
+        "ms": "Tak suka pahit? Ini pilihan yang lebih lembut, manis & berkrim:",
+        "zh": "不喜欢太苦的话，这几款顺滑微甜的饮品很适合您：",
+    },
+    "reco_refreshing": {
+        "en": "Cooling down on a warm day? Here are our refreshing iced drinks:",
+        "ms": "Cuaca panas? Ini minuman ais yang menyegarkan:",
+        "zh": "天气热想解渴？以下是清爽的冰饮推荐：",
+    },
+    "reco_warming": {
+        "en": "Great for cool or rainy weather — here are our comforting hot drinks:",
+        "ms": "Sesuai untuk cuaca sejuk atau hujan — ini minuman panas yang menyamankan:",
+        "zh": "下雨或天冷时最适合喝热的，为您推荐以下暖胃热饮：",
     },
     "menu_opened": {
         "en": "Here's our menu. Tap a drink to customise it.",
@@ -143,9 +252,9 @@ T: Dict[str, Text] = {
         "zh": "这是我们的菜单，点选饮品即可定制。",
     },
     "review_order": {
-        "en": "Your order: {qty} x {name} ({options}). Total RM {total}.",
-        "ms": "Pesanan anda: {qty} x {name} ({options}). Jumlah RM {total}.",
-        "zh": "您的订单：{qty} 杯 {name}（{options}）。合计 RM {total}。",
+        "en": "Your order: {qty} x {name} ({options}). Price: RM {unit} each, total RM {total}. Nutrition: {calories} kcal, {sugar} g sugar, {caffeine} mg caffeine · Allergens: {allergens}. Say \"confirm\" or \"pay\" to proceed.",
+        "ms": "Pesanan anda: {qty} x {name} ({options}). Harga: RM {unit} seunit, jumlah RM {total}. Nutrisi: {calories} kcal, {sugar} g gula, {caffeine} mg kafein · Alergen: {allergens}. Sebut \"sahkan\" atau \"bayar\" untuk teruskan.",
+        "zh": "您的订单：{qty} 杯 {name}（{options}）。单价 RM {unit}，合计 RM {total}。营养：{calories} 千卡，糖 {sugar} 克，咖啡因 {caffeine} 毫克 · 过敏原：{allergens}。说“确认”或“付款”即可继续。",
     },
     "review_empty": {
         "en": "Your order is empty. What would you like to drink?",
@@ -232,6 +341,11 @@ T: Dict[str, Text] = {
         "ms": "{name} dibuat dengan {milk} (mengandungi tenusu/laktosa).",
         "zh": "{name} 使用{milk}（含乳制品/乳糖）。",
     },
+    "health_milk_trace": {
+        "en": "{name} has no added condensed or evaporated milk, but the malt/chocolate mix still contains dairy solids (lactose).",
+        "ms": "{name} tidak ditambah susu pekat atau susu cair, tetapi serbuk malt/coklatnya masih mengandungi pepejal tenusu (laktosa).",
+        "zh": "{name} 没有额外添加炼奶或淡奶，但麦芽/巧克力粉本身仍含有乳制品成分（乳糖）。",
+    },
     "health_no_milk": {
         "en": "{name} has no milk and no lactose according to our menu data.",
         "ms": "{name} tiada susu dan tiada laktosa mengikut data menu kami.",
@@ -258,9 +372,9 @@ T: Dict[str, Text] = {
         "zh": "根据菜单资料，{name} 不含麸质。",
     },
     "health_full": {
-        "en": "{name}: {calories} kcal, {sugar} g sugar, {caffeine} mg caffeine, {milk}.",
-        "ms": "{name}: {calories} kcal, {sugar} g gula, {caffeine} mg kafein, {milk}.",
-        "zh": "{name}：{calories} 千卡，含糖 {sugar} 克，咖啡因 {caffeine} 毫克，{milk}。",
+        "en": "{name}: {calories} kcal, {sugar} g sugar, {caffeine} mg caffeine, {milk}. Allergens: {allergens}.",
+        "ms": "{name}: {calories} kcal, {sugar} g gula, {caffeine} mg kafein, {milk}. Alergen: {allergens}.",
+        "zh": "{name}：{calories} 千卡，含糖 {sugar} 克，咖啡因 {caffeine} 毫克，{milk}。过敏原：{allergens}。",
     },
     "health_ingredients": {
         "en": "{name}: {description}",
@@ -313,6 +427,56 @@ T: Dict[str, Text] = {
         "ms": "Setiap pesanan untuk satu jenis minuman, jadi saya mulakan dengan {name}. Anda boleh pesan minuman seterusnya selepas ini.",
         "zh": "每单只能点一种饮品，已先为您选择 {name}，完成后可以再点下一杯。",
     },
+    "one_drink_type_keep": {
+        "en": "Each order at this single-cup kiosk is for one drink type at a time, so your current order stays {current}. Say \"change to {requested}\" to switch, or complete this order first and order {requested} next.",
+        "ms": "Setiap pesanan di kiosk satu cawan ini hanya untuk satu jenis minuman, jadi pesanan semasa kekal {current}. Sebut \"tukar ke {requested}\" untuk tukar, atau selesaikan pesanan ini dahulu.",
+        "zh": "本单杯机器每单仅限一种饮品，当前订单仍保留为 {current}。如需更换请说“换成 {requested}”，或先完成本单后再点 {requested}。",
+    },
+    "faq_surcharge": {
+        "en": "Hot drinks start from RM 3.20; Iced adds RM 0.80 for ice and chilled cup. Compared to No Milk (O), Condensed Milk adds RM 0.50 and Evaporated Milk (C) adds RM 0.70.",
+        "ms": "Minuman panas bermula dari RM 3.20; Ais tambah RM 0.80. Berbanding Tanpa Susu (O), Susu Pekat tambah RM 0.50 dan Susu Cair (C) tambah RM 0.70.",
+        "zh": "热饮 RM 3.20 起；冰饮加 RM 0.80。相比无奶（O），加炼奶加 RM 0.50，加淡奶（C）加 RM 0.70。",
+    },
+    "faq_cham": {
+        "en": "Cham (Yuan Yang) is a classic Malaysian blend of Kopi (coffee) and Teh (tea) with milk — bold yet smooth! Hot Cham starts from RM 3.70 and Iced Cham from RM 4.50.",
+        "ms": "Cham (Yuan Yang) ialah campuran klasik Kopi dan Teh dengan susu — pekat dan seimbang! Cham Panas dari RM 3.70, Cham Ais dari RM 4.50.",
+        "zh": "Cham（鸳鸯）是马来西亚经典的咖啡加红茶特调，既有咖啡醇香又带茶香顺滑。热饮 RM 3.70 起，冰饮 RM 4.50 起。",
+    },
+    "faq_kopi_compare": {
+        "en": "Kopi = black coffee + condensed milk + sugar (from RM 3.70); Kopi O = black coffee + no milk (from RM 3.20); Kopi C = black coffee + evaporated milk + sugar (from RM 3.90).",
+        "ms": "Kopi = kopi + susu pekat + gula (dari RM 3.70); Kopi O = kopi tanpa susu (dari RM 3.20); Kopi C = kopi + susu cair + gula (dari RM 3.90).",
+        "zh": "Kopi = 咖啡 + 炼奶 + 糖（RM 3.70 起）；Kopi O = 黑咖啡无奶（RM 3.20 起）；Kopi C = 咖啡 + 淡奶 + 糖（RM 3.90 起）。",
+    },
+    "faq_kopitiam_terms": {
+        "en": "Kopitiam terms: Peng = Iced, Panas = Hot, O = No Milk, C = Evaporated Milk, Siu Dai = Less Sugar, Ga Dai = Extra Sugar, Kosong = No Sugar (and no milk if bare Kopi/Teh Kosong).",
+        "ms": "Istilah Kopitiam: Peng = Ais, Panas = Panas, O = Tanpa Susu, C = Susu Cair, Siu Dai = Kurang Manis, Ga Dai = Lebih Manis, Kosong = Tanpa Gula (dan tanpa susu untuk Kopi/Teh Kosong).",
+        "zh": "南洋茶室术语：Peng = 冰，Panas = 热，O = 无奶，C = 淡奶，Siu Dai（少甜）= 少糖，Ga Dai = 多糖，Kosong = 无糖（单点 Kopi/Teh Kosong 也不加奶）。",
+    },
+    "faq_out_of_menu": {
+        "en": "We don't carry {asked} — this Kopitiam kiosk serves 8 drinks (Kopi, Teh, Cham, Milo, White Coffee, Neslo, Teh O Limau, Americano) with Condensed Milk, Evaporated Milk or No Milk. Closest match: {suggestion}.",
+        "ms": "Kami tidak menyediakan {asked} — kiosk Kopitiam ini menawarkan 8 minuman (Kopi, Teh, Cham, Milo, White Coffee, Neslo, Teh O Limau, Americano) dengan Susu Pekat, Susu Cair atau Tanpa Susu. Pilihan paling hampir: {suggestion}.",
+        "zh": "本机暂不提供 {asked} —— 我们供应 8 款南洋饮品（Kopi、Teh、Cham、Milo、White Coffee、Neslo、Teh O Limau、Americano），配炼奶、淡奶或无奶。最接近的推荐：{suggestion}。",
+    },
+    "faq_prep_time": {
+        "en": "Once payment is confirmed, your drink takes about {secs} seconds to brew and dispense.",
+        "ms": "Selepas pembayaran disahkan, minuman anda siap dalam kira-kira {secs} saat.",
+        "zh": "确认付款后，饮品大约需要 {secs} 秒现调完成。",
+    },
+    "faq_cup_packaging": {
+        "en": "Every order is served in a single takeaway cup. Hot drinks include a sip lid; iced drinks include a lid and straw at the dispenser side tray.",
+        "ms": "Setiap pesanan dihidang dalam satu cawan bawa pulang. Minuman panas disertakan penutup; minuman ais ada penutup dan penyedut minuman di dulang sisi.",
+        "zh": "每份订单均采用单杯外带杯：热饮配有直饮杯盖，冰饮配有杯盖与吸管（位于出杯口旁托盘）。",
+    },
+    "faq_collection": {
+        "en": "Once the screen shows \"Your order is ready!\", please collect your cup directly from the front dispenser chute.",
+        "ms": "Apabila skrin memaparkan \"Pesanan anda sudah siap!\", sila ambil minuman anda terus di ruang pengeluaran hadapan.",
+        "zh": "当屏幕显示“您的饮品已完成！”时，请直接从前方出杯口取走饮品。",
+    },
+    "faq_payment_receipt": {
+        "en": "This kiosk is cashless (DuitNow QR, Touch 'n Go, GrabPay, Boost, ShopeePay, contactless Card). Prices shown are final (prototype simulated payment; the order summary screen acts as your receipt). If QR fails to scan, switch to another e-wallet or Card.",
+        "ms": "Kiosk ini tanpa tunai (DuitNow QR, Touch 'n Go, GrabPay, Boost, ShopeePay, Kad tanpa sentuh). Harga dipaparkan adalah muktamad (pembayaran simulasi; skrin ringkasan berfungsi sebagai resit). Jika QR gagal diimbas, cuba e-dompet lain atau Kad.",
+        "zh": "本机仅支持无现金支付（DuitNow QR、Touch 'n Go、GrabPay、Boost、ShopeePay、感应银行卡）。所示价格为最终价（原型模拟付款，订单汇总页即为凭证）。如二维码无法扫描，请切换其他电子钱包或银行卡。",
+    },
 }
 
 CONSTRAINT: Dict[str, Text] = {
@@ -321,6 +485,11 @@ CONSTRAINT: Dict[str, Text] = {
     "above": {"en": " above RM {v}", "ms": " atas RM {v}", "zh": "，价格高于 RM {v}"},
     "iced": {"en": " (iced)", "ms": " (ais)", "zh": "（冰饮）"},
     "hot": {"en": " (hot)", "ms": " (panas)", "zh": "（热饮）"},
+    "lactose_free": {"en": " lactose-free", "ms": " bebas laktosa", "zh": "，无乳糖"},
+    "gluten_free": {"en": " gluten-free", "ms": " bebas gluten", "zh": "，无麸质"},
+    "low_sugar": {"en": " low-sugar", "ms": " rendah gula", "zh": "，低糖"},
+    "low_calorie": {"en": " low-calorie", "ms": " rendah kalori", "zh": "，低热量"},
+    "low_caffeine": {"en": " low-caffeine", "ms": " rendah kafein", "zh": "，低咖啡因"},
 }
 
 
@@ -363,13 +532,17 @@ def join_labels(values: Iterable[Optional[str]]) -> Text:
     return {lang: ("、" if lang == "zh" else ", ").join(label(v)[lang] for v in vals) for lang in LANGS}
 
 
-def constraint_text(budget: dict, temperature: Optional[str] = None) -> Text:
+def constraint_text(budget: dict, temperature: Optional[str] = None, include_diet: bool = False) -> Text:
     parts = []
     if budget.get("max_price") is not None:
         kind = "within" if budget.get("max_inclusive") else "below"
         parts.append({lang: CONSTRAINT[kind][lang].format(v=money(budget["max_price"])) for lang in LANGS})
     if budget.get("min_price") is not None:
         parts.append({lang: CONSTRAINT["above"][lang].format(v=money(budget["min_price"])) for lang in LANGS})
+    if include_diet:
+        for key in ("lactose_free", "gluten_free", "low_sugar", "low_calorie", "low_caffeine"):
+            if budget.get(key):
+                parts.insert(0, CONSTRAINT[key])
     if temperature in ("Hot", "Iced"):
         parts.insert(0, CONSTRAINT["iced" if temperature == "Iced" else "hot"])
     return {lang: "".join(p[lang] for p in parts) for lang in LANGS}

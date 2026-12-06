@@ -259,6 +259,14 @@
     if (f.min_price != null) parts.push(t("f_above", { v: rm(f.min_price) }));
     if (f.lactose_free) parts.push(t("f_lactose_free"));
     if (f.low_sugar) parts.push(t("f_low_sugar"));
+    if (f.low_calorie) parts.push(t("f_low_calorie"));
+    if (f.low_caffeine) parts.push(t("f_low_caffeine"));
+    if (f.gluten_free) parts.push(t("f_gluten_free"));
+    if (f.reco_mode && !["low_sugar", "low_calorie", "low_caffeine"].includes(f.reco_mode)) {
+      const modeKey = `f_mode_${f.reco_mode}`;
+      const modeLbl = t(modeKey);
+      if (modeLbl !== modeKey) parts.push(modeLbl);
+    }
     return parts.join(" · ");
   }
 
@@ -288,6 +296,10 @@
     if (f.temperature) q.set("temperature", f.temperature);
     if (f.lactose_free) q.set("lactose_free", "true");
     if (f.low_sugar) q.set("low_sugar", "true");
+    if (f.low_calorie) q.set("low_calorie", "true");
+    if (f.low_caffeine) q.set("low_caffeine", "true");
+    if (f.gluten_free) q.set("gluten_free", "true");
+    if (f.reco_mode) q.set("reco_mode", f.reco_mode);
     try {
       const data = await api(`/api/recommend?${q}`);
       store.reco = { filter: data.filter, items: data.items, page: 0 }; // new filter -> back to page one
