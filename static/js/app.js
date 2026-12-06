@@ -7,6 +7,14 @@
  *
  * Theme, language and settings changes only re-render text/colours. They never touch the
  * order, the chat history or the preparation timer (see prep.js).
+ *
+ * Customer sessions: every full page load (F5 / Ctrl+R) and the ChatCoffee home button start a
+ * brand-new customer session at the Mochi language-selection screen. Chat, order, payment,
+ * preparation and recommendations are never restored; the previous server-side session is deleted.
+ * Only device preferences (theme, algorithm, speech engine/language, voice and sound settings) persist.
+ *
+ * Customer input is shown exactly as typed or as recognised. Normalisation and phonetic fixes happen
+ * only inside the NLP pipeline on the server and never replace the chat bubble text.
  */
 (function () {
   "use strict";
@@ -23,7 +31,7 @@
 
   // ------------------------------------------------------------------ store
   const store = {
-    prefs: { lang: null, theme: "light", algorithm: null, stt: null, voiceReplies: false, autoListen: false, inspectorOpen: false },
+    prefs: { lang: null, theme: "light", algorithm: null, stt: null, speechInput: "auto", voiceReplies: false, autoListen: false, inspectorOpen: false },
     sessionId: null,
     state: null,          // dialogue/order state returned by the server
     messages: [],         // {id, role, text|{en,ms,zh}, ts, meta}
@@ -40,12 +48,17 @@
   function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
   function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full / blocked */ } }
   function savePrefs() { saveJSON(LS_PREFS, store.prefs); }
-  function saveSession() {
-    saveJSON(LS_SESSION, {
-      sessionId: store.sessionId, state: store.state, messages: store.messages.slice(-80),
-      screen: store.screen, menu: { group: store.menu.group, temperature: store.menu.temperature, page: store.menu.page },
-      reco: store.reco,
-    });
+  // Only the session id is kept, so the next page load can delete this session on the server.
+  // Conversation, order and payment data are never written to the browser for restoring.
+  function saveSession() { saveJSON(LS_SESSION, { sessionId: store.sessionId }); }
+
+  /** Ask the server to forget a customer session (fire-and-forget; also works while the page unloads). */
+  function resetServerSession(id) {
+    if (!id) return;
+    try {
+      fetch("/api/session/reset", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: id }), keepalive: true }).catch(() => {});
+    } catch (e) { /* offline: the old id is never used again anyway */ }
   }
   function newId() { return (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, "").slice(0, 20); }
 
@@ -481,10 +494,14 @@
     });
   }
 
-  async function startNewOrder() {
+  /** Clean customer session. `welcome: false` when the language gate opens next (the welcome
+   *  message is then added only after the customer has chosen a language). */
+  async function startNewOrder(opts) {
+    const withWelcome = !(opts && opts.welcome === false);
     stopSpeaking();
     if (voice && voice.busy) voice.cancel();
-    Prep.stop();
+    Prep.stop();                       // also stops any preparation sound
+    resetServerSession(store.sessionId);
     store.sessionId = newId();
     store.state = null;
     store.pay.method = null;
@@ -494,9 +511,14 @@
     store.menu.page = 0;
     store.reco = { filter: null, items: [], page: 0 };
     store.messages = [];
+    voiceDraft = null;
+    speechHint = null;
+    const input = $("#chatInput");
+    if (input) input.value = "";
+    if ($("#correctionSheet") && !$("#correctionSheet").hidden) closeCorrection();
     await orderAction("new_order", {});
     renderMessages();
-    addMessage("bot", null, { i18nKey: "welcome" });
+    if (withWelcome) addMessage("bot", null, { i18nKey: "welcome" });
     renderSuggestions();
     renderCartChip();
     renderInspector();
@@ -685,12 +707,18 @@
     showTyping(true);
     if (assistantMochi) assistantMochi.setActivity("processing");
     try {
+      // `message` is the customer's raw input and is what the chat bubble shows. ui_lang only selects the
+      // reply language; input_mode lets the server apply speech phonetic fixes to an internal NLP copy.
       const data = await post("/api/chat?debug=true", {
         message, session_id: store.sessionId, state: store.state, ui_lang: i18n.lang, algorithm: store.prefs.algorithm,
+        input_mode: origin === "voice" ? "voice" : "typed",
       });
       showTyping(false);
       absorbState(data);
       store.lastDebug = data.debug || null;
+      // Remember which language the customer actually used (NLP language detection), for "Auto" speech input.
+      const spoken = data.input && data.input.detected_language && data.input.detected_language.primary;
+      if (["en", "ms", "zh"].includes(spoken)) speechHint = spoken;
       const correctable = !["learn_alias"].includes(data.intent);
       addMessage("bot", data.reply, { intent: data.intent, utterance: message, userMsgId: userMsg.id, correctable, algorithm: data.algorithm });
       if (assistantMochi) { assistantMochi.setActivity("idle"); assistantMochi.react("approve", 900); }
@@ -753,6 +781,15 @@
 
   // ------------------------------------------------------------------ voice input
   let voice = null;
+  let voiceDraft = null;   // a transcript placed in the input box for the customer to check before sending
+  let speechHint = null;   // main language ("en" | "ms" | "zh") of the customer's latest message, from the NLP
+  const LOCALE_FOR = { en: "en-MY", ms: "ms-MY", zh: "zh-CN" };
+  /** Browser-engine locale. "auto": the language the customer last used, otherwise the screen language. */
+  function speechLocale() {
+    const choice = store.prefs.speechInput || "auto";
+    if (choice !== "auto") return choice;
+    return LOCALE_FOR[speechHint] || LOCALE_FOR[i18n.lang] || "en-MY";
+  }
   let assistantMochi = null;
   let assistantLastPointer = 0;
   let assistantPointerInside = false;
@@ -777,7 +814,11 @@
     mic.classList.toggle("is-live", state === "recording");
     bar.dataset.state = state;
     if (state === "requesting") status.textContent = t("rec_requesting");
-    if (state === "recording") status.textContent = t("rec_listening");
+    if (state === "recording") {
+      status.textContent = currentEngine() === "browser"
+        ? t("rec_listening_in", { l: t(`speech_locale_${speechLocale().replace("-", "_")}`) })
+        : t("rec_listening");
+    }
     if (state === "processing") status.textContent = t("rec_processing");
     $("#recStop").disabled = state === "processing";
     if (info && info.elapsed != null) {
@@ -849,6 +890,13 @@
     if (!engines.length) notes.push(t("err_no_engine"));
     $("#sttNote").textContent = notes.join(" ");
     $("#micBtn").disabled = !engines.length;
+
+    // Speech input language (browser engine only; Whisper detects the spoken language itself).
+    const localeBox = $("#speechLocaleSetting");
+    if (localeBox) {
+      localeBox.hidden = eng !== "browser";
+      $$("#setSpeechLocale button").forEach((b) => b.classList.toggle("is-on", b.dataset.locale === (store.prefs.speechInput || "auto")));
+    }
 
     // Algorithms: only models that loaded on the server.
     const algos = ((store.config && store.config.algorithms) || []).filter((a) => a.available);
@@ -1055,8 +1103,12 @@
       }
     });
     $("#setStt").addEventListener("change", (e) => {
-      if (e.target.name === "stt") { if (voice && voice.busy) voice.cancel(); store.prefs.stt = e.target.value; savePrefs(); }
+      if (e.target.name === "stt") { if (voice && voice.busy) voice.cancel(); store.prefs.stt = e.target.value; savePrefs(); renderSettings(); }
     });
+    $$("#setSpeechLocale button").forEach((b) => b.addEventListener("click", () => {
+      if (voice && voice.busy) voice.cancel();
+      store.prefs.speechInput = b.dataset.locale; savePrefs(); renderSettings();
+    }));
     $("#setAlgo").addEventListener("change", (e) => {
       if (e.target.name !== "algo") return;
       store.prefs.algorithm = e.target.value; savePrefs(); renderSettings();
@@ -1068,8 +1120,8 @@
 
     // Navigation
     $("#brandHome").addEventListener("click", async () => {
-      await startNewOrder();
-      openLanguageGate();
+      openLanguageGate();                  // gate first, so no chat welcome appears before a language is chosen
+      await startNewOrder({ welcome: false });
     });
     $("#cartChip").addEventListener("click", () => {
       const st = store.state;
@@ -1142,6 +1194,7 @@
     });
     $("#payConfirm").addEventListener("click", async () => {
       if (!store.pay.method) return;
+      Prep.unlockAudio();   // this click is the user gesture that allows the preparation sounds
       $("#payConfirm").disabled = true;
       if (store.state && store.state.status !== "AWAITING_PAYMENT") {
         await orderAction("checkout", {});
@@ -1160,7 +1213,10 @@
       const input = $("#chatInput");
       const value = input.value;
       input.value = "";
-      sendMessage(value, "typed");
+      // An unedited speech transcript is still speech; an edited one is the customer's own typing.
+      const origin = voiceDraft && value.trim() === voiceDraft ? "voice" : "typed";
+      voiceDraft = null;
+      sendMessage(value, origin);
     });
     $("#micBtn").addEventListener("click", () => { if (voice.busy) voice.stop(); else voice.start(); });
     $("#recStop").addEventListener("click", () => voice.stop());
@@ -1212,14 +1268,18 @@
   async function init() {
     const prefs = loadJSON(LS_PREFS);
     if (prefs) Object.assign(store.prefs, prefs);
-    const session = loadJSON(LS_SESSION);
-    store.sessionId = (session && session.sessionId) || newId();
-    store.state = session && session.state;
-    store.messages = (session && session.messages) || [];
-    store.reco = (session && session.reco) || store.reco;
-    if (session && session.menu) Object.assign(store.menu, session.menu);
+    // A full page load is a NEW customer: forget the previous customer's language choice, chat,
+    // order, payment, preparation and recommendations, and delete their server-side session.
+    store.prefs.lang = null;
+    savePrefs();
+    const previous = loadJSON(LS_SESSION);
+    if (previous && previous.sessionId) resetServerSession(previous.sessionId);
+    try { localStorage.removeItem(LS_SESSION); } catch (e) { /* storage blocked */ }
+    store.sessionId = newId();
+    store.state = null;
+    store.messages = [];
     store.itemCache = {};
-    (store.reco.items || []).forEach((it) => { store.itemCache[it.id] = it; });
+    saveSession();
 
     setTheme(store.prefs.theme);
     i18n.lang = store.prefs.lang || "en";
@@ -1228,10 +1288,25 @@
     setInspectorOpen(store.prefs.inspectorOpen);
 
     voice = new window.VoiceRecorder({
-      canvas: $("#recWave"), getLang: () => i18n.lang, getEngine: currentEngine,
+      canvas: $("#recWave"), getEngine: currentEngine,
+      getSpeechLocale: speechLocale,   // chosen locale, or "auto" (customer's last language, else screen language)
       onState: onVoiceState,
       onInterim: (text) => { $("#chatInput").value = text; },
-      onFinal: (text) => { $("#chatInput").value = ""; sendMessage(text, "voice"); },
+      onFinal: (text, meta) => {
+        // Uncertain only when the engine itself says so: Whisper tracks disagreed with almost equal
+        // scores, or the browser recogniser reported a low confidence. Then the customer checks first.
+        const uncertain = !!(meta && (meta.needs_review || (meta.confidence != null && meta.confidence < 0.5)));
+        if (uncertain) {
+          voiceDraft = text.trim();
+          $("#chatInput").value = text;
+          $("#chatInput").focus();
+          toast(t("voice_review"));
+          return;
+        }
+        voiceDraft = null;
+        $("#chatInput").value = "";
+        sendMessage(text, "voice");
+      },
     });
 
     const avatarEl = $("#assistantAvatar");
@@ -1267,28 +1342,22 @@
       store.menu.icedItems = (await api("/api/menu?temperature=Iced")).items;
       all.items.forEach((it) => { store.itemCache[it.id] = it; });
       await loadMenu();
-      // Re-sync the order with the server (restores it after a refresh or a server restart).
-      const synced = await post("/api/order", { session_id: store.sessionId, state: store.state, action: "sync", payload: {} });
-      absorbState(synced);
+      // Fresh dialogue state for the NEW session id (no previous id or state is sent).
+      const fresh = await post("/api/order", { session_id: store.sessionId, state: null, action: "new_order", payload: {} });
+      absorbState(fresh);
     } catch (e) { toast(t("err_network")); }
 
     renderSettings();
     renderMessages();
     renderCartChip();
-    let screen = (session && session.screen) || "home";
-    if (store.state && store.state.payment && store.state.payment.status === "paid" && store.state.status !== "COMPLETED") screen = "prep";
-    showScreen(screen);
+    renderInspector();
+    showScreen("home");
 
-    const forceWelcome = new URLSearchParams(location.search).get("welcome") === "1";
-    if (!store.prefs.lang || forceWelcome) {
-      $("#langGate").hidden = false;
-      if (assistantMochi && assistantMochi.setPaused) assistantMochi.setPaused(true);
-      if (window.MochiWelcome && window.MochiWelcome.activate) window.MochiWelcome.activate();
-    } else {
-      if (assistantMochi && assistantMochi.setPaused) assistantMochi.setPaused(false);
-      if (window.MochiWelcome && window.MochiWelcome.deactivate) window.MochiWelcome.deactivate();
-      if (!store.messages.length) addMessage("bot", null, { i18nKey: "welcome" });
-    }
+    // Every new customer starts at the Mochi language-selection screen. The chat welcome message is
+    // added only after a language has been chosen (completeWelcomeGate).
+    $("#langGate").hidden = false;
+    if (assistantMochi && assistantMochi.setPaused) assistantMochi.setPaused(true);
+    if (window.MochiWelcome && window.MochiWelcome.activate) window.MochiWelcome.activate();
   }
 
   document.addEventListener("DOMContentLoaded", init);

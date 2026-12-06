@@ -5,25 +5,32 @@
  *   browser            Web Speech API (SpeechRecognition) in Chrome/Edge
  *   whisper_multitrack MediaRecorder -> POST /api/transcribe (Whisper large-v3, 4 language tracks)
  *   whisper_auto       MediaRecorder -> POST /api/transcribe (Whisper turbo, auto language)
+ * Recognition language is independent of the interface language:
+ *   - Whisper engines are sent NO language: the server compares an automatic track with
+ *     Malay / English / Chinese tracks using the audio only (best for Rojak).
+ *   - The browser engine needs one locale per attempt (en-MY / ms-MY / zh-CN). It cannot detect
+ *     code-switching automatically, so the locale is a separate "speech input language" setting.
+ * The transcript is passed on exactly as recognised (raw_text); phonetic fixes are internal only.
  * The waveform is drawn from an AnalyserNode connected to the actual microphone stream,
  * so it only moves when sound is captured. All tracks and the AudioContext are closed when
  * recording ends.
  */
 (function () {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const SPEECH_LANG = { en: "en-MY", ms: "ms-MY", zh: "zh-CN" };
+  const SPEECH_LOCALES = ["en-MY", "ms-MY", "zh-CN"];
 
   class VoiceRecorder {
     constructor(opts) {
-      this.opts = opts; // { canvas, onState(state, info), onInterim(text), onFinal(text), getLang(), getEngine() }
+      this.opts = opts; // { canvas, onState(state, info), onInterim(text), onFinal(text, meta), getSpeechLocale(), getEngine() }
       this.state = "idle";
       this.stream = null; this.audioCtx = null; this.analyser = null; this.raf = null;
-      this.recorder = null; this.chunks = []; this.recognition = null; this.finalText = "";
+      this.recorder = null; this.chunks = []; this.recognition = null; this.finalText = ""; this.confidences = [];
       this.startedAt = 0; this.silenceSince = 0; this.heardVoice = false; this.maxTimer = null;
       this.cancelled = false;
     }
 
     static browserSupported() { return !!SR; }
+    static get speechLocales() { return SPEECH_LOCALES.slice(); }
     static mediaSupported() {
       return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
     }
@@ -34,7 +41,7 @@
     async start() {
       if (this.busy) return;
       const engine = this.opts.getEngine();
-      this.cancelled = false; this.finalText = ""; this.heardVoice = false;
+      this.cancelled = false; this.finalText = ""; this.heardVoice = false; this.confidences = [];
       if (!engine) return this.set("error", { code: "err_no_engine" });
       if (engine === "browser" && !SR) return this.set("error", { code: "err_no_support" });
       if (engine !== "browser" && !VoiceRecorder.mediaSupported()) return this.set("error", { code: "err_no_support" });
@@ -75,7 +82,7 @@
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         ctx.clearRect(0, 0, w, h);
         const bars = 36, step = Math.floor(data.length / bars), gap = 3 * dpr;
-        const barW = (w - gap * (bars - 1)) / bars;
+        const barW = Math.max(1, (w - gap * (bars - 1)) / bars);   // never negative on a narrow/hidden canvas
         let rmsSum = 0;
         ctx.fillStyle = getComputedStyle(canvas).color || "#22A55A";
         for (let i = 0; i < bars; i++) {
@@ -85,7 +92,7 @@
           const amp = Math.max(2 * dpr, (peak / 128) * h * 1.6);
           const bh = Math.min(h, amp);
           ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(i * (barW + gap), (h - bh) / 2, barW, bh, barW / 2)
+          ctx.roundRect ? ctx.roundRect(i * (barW + gap), (h - bh) / 2, barW, bh, Math.max(0, Math.min(barW, bh) / 2))
                         : ctx.rect(i * (barW + gap), (h - bh) / 2, barW, bh);
           ctx.fill();
         }
@@ -112,14 +119,20 @@
     startBrowser() {
       const rec = new SR();
       this.recognition = rec;
-      rec.lang = SPEECH_LANG[this.opts.getLang()] || "en-MY";
+      // NOT the interface language: the customer may speak English while the screen is in Malay.
+      const locale = this.opts.getSpeechLocale ? this.opts.getSpeechLocale() : "en-MY";
+      rec.lang = SPEECH_LOCALES.includes(locale) ? locale : "en-MY";
       rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
       rec.onstart = () => this.set("recording");
       rec.onresult = (e) => {
         let interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          if (e.results[i].isFinal) this.finalText += e.results[i][0].transcript;
-          else interim += e.results[i][0].transcript;
+          if (e.results[i].isFinal) {
+            this.finalText += e.results[i][0].transcript;
+            // Confidence as reported by the recogniser (0 means "not provided"); never estimated here.
+            const c = e.results[i][0].confidence;
+            if (typeof c === "number" && c > 0) this.confidences.push(c);
+          } else interim += e.results[i][0].transcript;
         }
         this.opts.onInterim((this.finalText + " " + interim).trim());
       };
@@ -137,8 +150,9 @@
         this.cleanup();
         if (this.cancelled) return this.set("idle");
         if (!text) return this.set("error", { code: "err_no_speech" });
+        const confidence = this.confidences.length ? Math.min(...this.confidences) : null;
         this.set("done", { text });
-        this.opts.onFinal(text, { engine: "browser" });
+        this.opts.onFinal(text, { engine: "browser", locale: rec.lang, confidence });
       };
       try { rec.start(); } catch (err) { this.cleanup(); this.set("error", { code: "err_transcribe" }); }
     }
@@ -167,14 +181,15 @@
       this.set("processing");
       const form = new FormData();
       form.append("file", blob, type.includes("mp4") ? "speech.mp4" : "speech.webm");
-      form.append("engine", engine);
-      form.append("lang", (this.opts.getLang && this.opts.getLang()) || "");
+      form.append("engine", engine);   // no interface language is sent: recognition must not depend on it
       try {
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         const data = await res.json().catch(() => ({}));
-        if (res.ok && data.status === "success" && data.text) {
-          this.set("done", { text: data.text });
-          this.opts.onFinal(data.text, { engine, phonetic_fix: data.phonetic_fix });
+        const raw = data.raw_text || data.text;
+        if (res.ok && data.status === "success" && raw) {
+          this.set("done", { text: raw });
+          this.opts.onFinal(raw, { engine, nlp_text: data.nlp_text || null, phonetic_fix: !!data.phonetic_fix,
+            needs_review: !!data.needs_review, best_track: data.best_track || null });
         } else if (res.ok && data.status === "empty") {
           this.set("error", { code: "err_no_speech" });
         } else {
