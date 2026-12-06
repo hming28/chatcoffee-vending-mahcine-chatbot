@@ -570,6 +570,33 @@ html[data-theme="dark"] .prep-steps li.is-done { color: var(--accent); }
 .prep-ready h2 { margin: 0 0 4px; font-size: 1.1rem; }
 .prep-ready p { margin: 0 0 8px; font-size: 0.9rem; }
 
+/* preparation sound: toggle, live level bars (from the real audio output), volume */
+.prep-sound {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 12px 4px 4px;
+  border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); align-self: flex-start;
+}
+.prep-sound__toggle {
+  width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface);
+  display: grid; place-items: center; cursor: pointer; color: var(--text); padding: 0;
+}
+.prep-sound__toggle:disabled { cursor: not-allowed; opacity: 0.5; }
+.prep-sound__toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.prep-sound__toggle .spk { fill: currentColor; }
+.prep-sound .spk-off, .prep-sound[data-status="on"] .spk-off { display: none; }
+.prep-sound:not([data-status="on"]) .spk-on { display: none; }
+.prep-sound:not([data-status="on"]) .spk-off { display: inline; }
+.prep-sound[data-status="on"] .prep-sound__toggle { color: var(--accent-strong); border-color: var(--accent); }
+html[data-theme="dark"] .prep-sound[data-status="on"] .prep-sound__toggle { color: var(--accent); }
+.prep-sound__bars { display: inline-flex; align-items: center; gap: 3px; height: 20px; }
+.prep-sound__bars i { width: 3px; height: 20px; border-radius: 2px; background: var(--accent); transform: scaleY(0.12); transform-origin: center; transition: transform 0.08s linear; }
+.prep-sound:not([data-status="on"]) .prep-sound__bars { display: none; }   /* never "active" while muted / blocked / unavailable */
+.prep-sound__label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.prep-sound__vol { width: 96px; accent-color: var(--accent); }
+.prep-sound__vol[hidden] { display: none; }
+.m-waves path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity 0.15s; }
+.prep.is-sounding .m-waves path { opacity: calc(0.25 + var(--snd, 0) * 0.75); }
+.prep.is-sounding .m-waves path:nth-child(2n) { opacity: calc(var(--snd, 0) * 0.9); }
+
 /* ------------------------------------------------------------ chat (WhatsApp-inspired) */
 .chat {
   min-height: 0; height: 100%; display: flex; flex-direction: column; border-radius: var(--radius-xl); overflow: hidden; border: 1px solid var(--border);
@@ -728,6 +755,7 @@ html[data-theme="dark"] .inspector__price { color: var(--accent); }
 .setting h3 { margin: 0 0 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .setting__note { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
 .setting__note--warn { color: var(--caramel); }
+#speechLocaleSetting { margin-top: 18px; }   /* speech input language (browser engine) */
 .radio-list { display: grid; gap: 8px; }
 .radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; }
 .radio input { margin-top: 3px; accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
