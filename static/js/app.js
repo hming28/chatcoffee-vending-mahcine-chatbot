@@ -1164,7 +1164,7 @@
       const corr = e.target.closest("[data-correct]");
       if (corr) { openCorrection(corr.dataset.correct); return; }
       const sug = e.target.closest("[data-suggest]");
-      if (sug) sendMessage(t(sug.dataset.suggest), "suggestion");
+      if (sug) { Prep.unlockAudio(); sendMessage(t(sug.dataset.suggest), "suggestion"); }
     });
 
     // Customisation
@@ -1213,12 +1213,16 @@
       const input = $("#chatInput");
       const value = input.value;
       input.value = "";
+      Prep.unlockAudio();   // user gesture: lets preparation sounds play if payment is confirmed in the chat
       // An unedited speech transcript is still speech; an edited one is the customer's own typing.
       const origin = voiceDraft && value.trim() === voiceDraft ? "voice" : "typed";
       voiceDraft = null;
       sendMessage(value, origin);
     });
-    $("#micBtn").addEventListener("click", () => { if (voice.busy) voice.stop(); else voice.start(); });
+    $("#micBtn").addEventListener("click", () => {
+      Prep.unlockAudio();   // user gesture: lets preparation sounds play if payment is confirmed by voice
+      if (voice.busy) voice.stop(); else voice.start();
+    });
     $("#recStop").addEventListener("click", () => voice.stop());
 
     // Correction sheet

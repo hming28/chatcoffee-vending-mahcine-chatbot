@@ -68,8 +68,10 @@
     /** Call from a user gesture (payment confirmation, sound button) so the browser allows audio. */
     unlock() {
       const ctx = this.ensure();
-      if (ctx && ctx.state === "suspended") ctx.resume().then(() => this.ui(), () => this.ui());
+      let p = Promise.resolve();
+      if (ctx && ctx.state === "suspended") p = ctx.resume().then(() => this.ui(), () => this.ui());
       this.ui();
+      return p;
     },
     // Quiet by design: full slider = 0.35 of full scale.
     applyVolume() { if (this.master) this.master.gain.value = this.enabled ? this.volume * 0.35 : 0; },
@@ -489,6 +491,27 @@
     build(root, state);
     tick();
     if (!current.completed) current.timer = setInterval(tick, 200);
+    // Payment may have been confirmed by chat or voice instead of the Confirm payment button. The
+    // customer has already interacted with the page, so try to start audio now; if the browser allows it,
+    // the phase that has just started still gets its sound (once).
+    if (PrepSound.enabled && PrepSound.status() !== "on") {
+      const id = current.orderId;
+      PrepSound.unlock().then(() => { if (current && current.orderId === id) retryFreshPhase(); });
+    }
+  }
+
+  /** Play the current phase's sound if it was skipped only because audio was not running yet. */
+  function retryFreshPhase() {
+    const c = current;
+    if (!c || !PrepSound.canPlay() || c.lastPhase == null) return;
+    const entry = (c.soundLog || []).filter((e) => e.phase === c.lastPhase).pop();
+    if (!entry || entry.played) return;
+    const idx = c.lastPhase, now = Date.now() + c.offset;
+    const startFrac = idx === 0 ? 0 : idx === 5 ? 1 : PHASES[idx - 1].end;
+    const phaseStart = c.startedAt + startFrac * c.durationMs;
+    if (now - phaseStart >= FRESH_MS) return;
+    const seconds = idx < 5 ? (PHASES[idx].end - startFrac) * c.durationMs / 1000 - (now - phaseStart) / 1000 : 0;
+    entry.played = PrepSound.play(idx, c.order, Math.max(0.5, seconds));
   }
 
   function stop() {
