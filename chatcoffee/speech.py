@@ -3,11 +3,21 @@
 Speech-to-text engines actually implemented in this project
 -----------------------------------------------------------
 * "browser"            - Web Speech API in the customer's browser (Chrome / Edge).
-                         Runs client-side; no server key needed. One language at a time.
+                         Runs client-side; no server key needed. One recognition locale at a time
+                         (chosen in Settings, independent of the interface language).
 * "whisper_multitrack" - Whisper large-v3 on Groq, run 4x in parallel (auto, ms, en, zh);
                          each transcript is re-scored with the domain NLU and the best is kept.
                          Best for Malay-English code-switching. Needs GROQ_API_KEY on the server.
 * "whisper_auto"       - Whisper large-v3-turbo on Groq, single automatic-language pass (faster).
+
+Raw transcript vs. NLP text
+---------------------------
+The transcript Whisper actually produced is returned unchanged as ``raw_text`` (and ``text``) and is
+what the customer sees in the chat. Kopitiam phonetic fixes ("copy oh" -> "kopi o") are returned
+separately as ``nlp_text`` and are only used internally by the NLP pipeline.
+
+The interface language is NOT used to choose the transcript: the customer may speak English while
+the screen is in Malay, or mix languages in one sentence.
 
 The Groq key is read from the environment / .env on the server and is never sent
 to the browser. If no key is configured only the browser engine is offered.
@@ -133,6 +143,7 @@ STT_PHONETIC_FIXES_PY = [
 
 
 def apply_phonetic_fixes(text: str) -> Tuple[str, bool]:
+    """Kopitiam phonetic fixes for speech transcripts. Used for NLP only, never for display."""
     fixed = text
     for pattern, repl in STT_PHONETIC_FIXES_PY:
         fixed = pattern.sub(repl, fixed)
@@ -155,6 +166,27 @@ _HALLUCINATION_PHRASES = (
     "thank you for watching", "thanks for watching", "subtitles by", "amara.org",
     "terima kasih kerana menonton", "请不吝点赞", "谢谢观看", "感谢收看", "字幕提供",
 )
+
+
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
+def text_script(text: str) -> str:
+    """'cjk', 'latin', 'mixed' or 'none' - used to spot a forced-language track that translated."""
+    cjk = len(_CJK_RE.findall(text or ""))
+    latin = len(_LATIN_WORD_RE.findall(text or ""))
+    if cjk == 0 and latin == 0:
+        return "none"
+    if cjk == 0:
+        return "latin"
+    if latin == 0:
+        return "cjk"
+    return "mixed"
 
 
 def _is_hallucination(text: str) -> bool:
@@ -208,8 +240,12 @@ def _groq_call(audio: bytes, filename: str, mime: str, model: str, lang: Optiona
     return r
 
 
-async def transcribe(audio: bytes, filename: str, mime: str, engine: str, ui_lang: str = "") -> Dict[str, object]:
-    """Return {"status": "success"|"empty"|"error", "text": ..., "engine": ..., "message": ...}."""
+async def transcribe(audio: bytes, filename: str, mime: str, engine: str) -> Dict[str, object]:
+    """Return {"status": "success"|"empty"|"error", "raw_text", "text", "nlp_text", "engine", ...}.
+
+    ``raw_text`` / ``text`` are the transcript exactly as recognised (shown to the customer);
+    ``nlp_text`` has the phonetic fixes applied and is for internal NLP processing only.
+    """
     if not groq_key():
         return {"status": "error", "code": "no_key", "message": "GROQ_API_KEY is not configured on the server"}
     if len(audio) > 10 * 1024 * 1024:
@@ -229,8 +265,9 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str, ui_lan
         if not raw or _is_hallucination(raw):
             return {"status": "empty", "text": "", "message": "No speech detected"}
         fixed, changed = apply_phonetic_fixes(raw)
-        return {"status": "success", "text": fixed, "raw_text": raw, "phonetic_fix": changed,
-                "engine": "whisper-large-v3-turbo (auto)"}
+        # Whisper auto gives no per-utterance confidence here, so no review flag is invented.
+        return {"status": "success", "text": raw, "raw_text": raw, "nlp_text": fixed, "phonetic_fix": changed,
+                "needs_review": False, "engine": "whisper-large-v3-turbo (auto)"}
 
     tracks = [("auto", None, DEFAULT_MULTILINGUAL_PROMPT), ("ms", "ms", MS_PROMPT),
               ("en", "en", EN_PROMPT), ("zh", "zh", ZH_PROMPT)]
@@ -246,29 +283,64 @@ async def transcribe(audio: bytes, filename: str, mime: str, engine: str, ui_lan
             return name, "", str(exc)[:120]
 
     results = await asyncio.gather(*[asyncio.to_thread(run, t) for t in tracks])
-    candidates, errors, any_ok = [], [], False
+    return select_best_track(results)
+
+
+def select_best_track(results: List[Tuple[str, str, Optional[str]]]) -> Dict[str, object]:
+    """Choose the transcript from the (track, text, error) results of the four Whisper tracks.
+
+    * The interface language gives no bonus: only the audio-based transcripts and their domain score count.
+    * A track forced to Chinese on Latin-script speech (or forced to Malay/English on Chinese speech)
+      usually returns a TRANSLATION, not a transcription. The unforced "auto" track tells us which script was
+      actually spoken, so such candidates get a score penalty (listed in "rejected" as likely translations).
+    * Ties go to the unforced auto track.
+    """
+    candidates, rejected, errors, any_ok = [], [], [], False
+    texts = {name: text for name, text, err in results if not err}
+    auto_text = texts.get("auto") or ""
+    auto_script = text_script(auto_text) if auto_text and not _is_hallucination(auto_text) else "none"
+    auto_words = set(_words(auto_text)) if auto_script != "none" else set()
     for name, text, err in results:
         if err:
             errors.append(f"{name}: {err}")
             continue
         any_ok = True
-        if text and not _is_hallucination(text):
-            score, info = score_candidate(text)
-            if ui_lang in ("ms", "en", "zh") and name == ui_lang:
-                score += 1.0
-            candidates.append({"track": name, "text": info["fixed_text"], "raw": text, "score": round(score, 2),
-                               "changed": info["changed"]})
+        if not text or _is_hallucination(text):
+            continue
+        script = text_script(text)
+        score, info = score_candidate(text)
+        note = None
+        if name != "auto" and ((auto_script == "latin" and script == "cjk") or (auto_script == "cjk" and script == "latin")):
+            # Different script from the unforced track: most likely a translation. Penalised (not dropped),
+            # so a clearly better transcript can still win for mixed Chinese / Malay / English speech.
+            score -= 5.0
+            note = "script differs from auto track (likely translated)"
+            rejected.append({"track": name, "raw": text, "reason": note})
+        elif name != "auto" and auto_script == "latin" and script == "latin" and len(auto_words) >= 2:
+            # Same script but almost no shared words with the unforced track: most likely the forced
+            # language made Whisper translate (e.g. Malay speech on the English track).
+            words = set(_words(text))
+            overlap = len(words & auto_words) / max(1, len(words | auto_words))
+            if overlap < 0.2:
+                score -= 4.0
+                note = f"low word overlap with auto track ({overlap:.2f})"
+        candidates.append({"track": name, "text": text, "nlp_text": info["fixed_text"], "raw": text,
+                           "score": round(score, 2), "changed": info["changed"], "note": note})
     if not candidates:
         if any_ok:
             return {"status": "empty", "text": "", "message": "No speech detected"}
         return {"status": "error", "code": "all_tracks_failed", "message": "; ".join(errors)[:300]}
     priority = {"auto": 3, "ms": 2, "en": 1, "zh": 0}
-    if ui_lang in ("ms", "en", "zh"):
-        priority[ui_lang] = 4
     candidates.sort(key=lambda c: (c["score"], priority[c["track"]]), reverse=True)
     best = candidates[0]
-    return {"status": "success", "text": best["text"], "raw_text": best["raw"], "phonetic_fix": best["changed"],
-            "best_track": best["track"], "candidates": candidates, "engine": "whisper-large-v3 (multi-track)"}
+    # Review flag from real evidence only: another track in the SAME script (so not just a translation of a
+    # mixed-language sentence) heard different words and scored almost the same.
+    simple = lambda t: re.sub(r"[\W_]+", " ", t.lower()).strip()
+    rivals = [c for c in candidates[1:] if not c["note"] and text_script(c["raw"]) == text_script(best["raw"])]
+    needs_review = bool(rivals) and simple(rivals[0]["raw"]) != simple(best["raw"]) and best["score"] - rivals[0]["score"] < 1.0
+    return {"status": "success", "text": best["raw"], "raw_text": best["raw"], "nlp_text": best["nlp_text"],
+            "phonetic_fix": best["changed"], "best_track": best["track"], "needs_review": needs_review,
+            "candidates": candidates, "rejected": rejected, "engine": "whisper-large-v3 (multi-track)"}
 
 
 async def synthesize(text: str, lang: str) -> Tuple[Optional[bytes], str]:
