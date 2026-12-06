@@ -135,6 +135,16 @@
         <h3 data-i18n="set_stt">Speech-to-text engine</h3>
         <div class="radio-list" id="setStt"></div>
         <p class="setting__note" id="sttNote"></p>
+        <div id="speechLocaleSetting" hidden>
+          <h3 data-i18n="speech_locale_title">Speech input language (browser engine)</h3>
+          <div class="seg seg--4" id="setSpeechLocale">
+            <button type="button" data-locale="auto" data-i18n="speech_locale_auto">Auto</button>
+            <button type="button" data-locale="en-MY" data-i18n="speech_locale_en_MY">English (Malaysia)</button>
+            <button type="button" data-locale="ms-MY" data-i18n="speech_locale_ms_MY">Bahasa Melayu</button>
+            <button type="button" data-locale="zh-CN" data-i18n="speech_locale_zh_CN">中文</button>
+          </div>
+          <p class="setting__note" data-i18n="speech_locale_note">Browser recognition can only listen for one language per sentence. Auto listens for the language you last used, otherwise the screen language. For sentences that mix languages, Whisper (server) is recommended.</p>
+        </div>
       </section>
 
       <section class="setting">
