@@ -5,8 +5,6 @@ extract_quantity()  number of cups ("dua kopi", "2 cups", "两杯")
 extract_budget()    price constraints ("below RM10", "bawah RM8", "10块以内")
 extract_category()  menu group asked about (coffee / tea / malt / any drink)
 
-All extractors work on the RAW utterance (to keep Chinese characters and the
-original numbers) and/or on the normalised text produced by preprocess.py.
 """
 
 from __future__ import annotations
