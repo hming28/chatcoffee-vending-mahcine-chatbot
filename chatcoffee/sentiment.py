@@ -1,14 +1,4 @@
-"""Text-based tone and sentiment.
-
-IMPORTANT: this analyses the WORDS the customer used (typed or transcribed).
-It does not analyse the sound of the voice. Real vocal-tone/emotion recognition
-would need acoustic features (pitch, energy, speaking rate) and a labelled
-emotional-speech dataset to train and evaluate; neither is available in this
-project, so no vocal-emotion claim is made. See docs/NLP_METHODS.md.
-
-Lexicon sources: the slang_positive / slang_negative / intensifiers / negators
-sections of NLP_Datasets/shortform-dict.json plus small hand-written lists below.
-"""
+"""Text-based tone and sentiment."""
 
 from __future__ import annotations
 
