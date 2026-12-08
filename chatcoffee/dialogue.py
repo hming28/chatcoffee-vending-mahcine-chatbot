@@ -11,16 +11,6 @@ How one customer message is processed
                                  choose a reply template and a kiosk UI action
 7. nlg.render()                  reply in English, Malay and Chinese
 
-Rule cues are used in three documented situations only:
-  a) GUARDS that encode facts the classifier cannot know (a numeric budget such
-     as "below RM10" is always a recommendation request; a question about a
-     payment METHOD is answered, it never opens the payment page);
-  b) FALLBACK when the active model does not contain that intent class at all
-     (e.g. a model trained on a dataset without price questions);
-  c) FALLBACK when the model is uncertain (confidence < ML_CONFIDENCE_THRESHOLD).
-
-The state is a plain JSON dict so the browser can keep a copy (restoring the
-order after a refresh) while the server keeps the authoritative copy per session.
 """
 
 from __future__ import annotations
