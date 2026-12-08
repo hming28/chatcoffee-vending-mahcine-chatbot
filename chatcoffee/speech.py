@@ -10,17 +10,6 @@ Speech-to-text engines actually implemented in this project
                          Best for Malay-English code-switching. Needs GROQ_API_KEY on the server.
 * "whisper_auto"       - Whisper large-v3-turbo on Groq, single automatic-language pass (faster).
 
-Raw transcript vs. NLP text
----------------------------
-The transcript Whisper actually produced is returned unchanged as ``raw_text`` (and ``text``) and is
-what the customer sees in the chat. Kopitiam phonetic fixes ("copy oh" -> "kopi o") are returned
-separately as ``nlp_text`` and are only used internally by the NLP pipeline.
-
-The interface language is NOT used to choose the transcript: the customer may speak English while
-the screen is in Malay, or mix languages in one sentence.
-
-The Groq key is read from the environment / .env on the server and is never sent
-to the browser. If no key is configured only the browser engine is offered.
 """
 
 from __future__ import annotations
