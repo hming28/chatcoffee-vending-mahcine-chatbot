@@ -1,11 +1,4 @@
 """Natural Language Generation: every assistant reply in English, Malay and Chinese.
-
-The dialogue manager never writes sentences directly. It chooses a template key
-and parameters; render() returns {"en": ..., "ms": ..., "zh": ...}. The frontend
-shows the version matching the customer's chosen INTERFACE language and can
-re-display earlier replies when the language is switched, so changing language
-never deletes the conversation. Drink names (Kopi O Peng, Teh Tarik...) are
-proper product names and stay unchanged in every language.
 """
 
 from __future__ import annotations
