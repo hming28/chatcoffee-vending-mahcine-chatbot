@@ -1,0 +1,96 @@
+{
+  "trained_at": "2026-12-08T05:01:05+00:00",
+  "best_model_by_validation": "linear_svm",
+  "partitions": {
+    "train": 2636,
+    "validation": 535,
+    "test": 530
+  },
+  "validation": {
+    "naive_bayes": {
+      "accuracy": 0.871,
+      "macro_precision": 0.8037,
+      "macro_recall": 0.8713,
+      "macro_f1": 0.8308,
+      "weighted_f1": 0.8718
+    },
+    "logistic_regression": {
+      "accuracy": 0.9103,
+      "macro_precision": 0.8991,
+      "macro_recall": 0.8627,
+      "macro_f1": 0.8785,
+      "weighted_f1": 0.9094
+    },
+    "linear_svm": {
+      "accuracy": 0.9196,
+      "macro_precision": 0.8968,
+      "macro_recall": 0.8711,
+      "macro_f1": 0.8804,
+      "weighted_f1": 0.9191
+    }
+  },
+  "test": {
+    "naive_bayes": {
+      "accuracy": 0.883,
+      "macro_precision": 0.8158,
+      "macro_recall": 0.8751,
+      "macro_f1": 0.8398,
+      "weighted_f1": 0.8828
+    },
+    "logistic_regression": {
+      "accuracy": 0.9226,
+      "macro_precision": 0.895,
+      "macro_recall": 0.8944,
+      "macro_f1": 0.8904,
+      "weighted_f1": 0.9221
+    },
+    "linear_svm": {
+      "accuracy": 0.9151,
+      "macro_precision": 0.8994,
+      "macro_recall": 0.8731,
+      "macro_f1": 0.8794,
+      "weighted_f1": 0.9133
+    }
+  },
+  "hyperparameters": {
+    "naive_bayes": 0.03,
+    "logistic_regression": 10,
+    "linear_svm": 3
+  },
+  "intents": [
+    "cancel_order",
+    "clarify_order",
+    "greet",
+    "health_query",
+    "modify_order",
+    "navigate_home",
+    "navigate_menu",
+    "navigate_payment",
+    "order_confirm",
+    "order_drink",
+    "out_of_scope",
+    "payment_query",
+    "price_query",
+    "review_order",
+    "single_cup_limit"
+  ],
+  "data_sources": [
+    {
+      "source": "ChatCoffee Rojak dataset",
+      "rows": 2100
+    },
+    {
+      "source": "MASSIVE-1.1/ms-MY",
+      "rows": 553
+    },
+    {
+      "source": "MASSIVE-1.1/en-US",
+      "rows": 553
+    },
+    {
+      "source": "MASSIVE-1.1/zh-CN",
+      "rows": 553
+    }
+  ],
+  "sklearn_version": "1.6.1"
+}
