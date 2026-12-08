@@ -287,3 +287,46 @@ def test_speech_select_best_track_prefers_exact_english_over_partial_ms_substitu
     assert res["status"] == "success"
     assert res["best_track"] in ("auto", "en")
     assert res["raw_text"] == en_text
+
+
+# --- price offer follow-up and iced price (bug reports, Dec 2026) ---------------------------------
+
+@pytest.mark.parametrize("yes", ["yes", "ok", "ya", "好"])
+def test_yes_after_price_offer_orders_the_offered_drink(yes):
+    sid = f"offer-yes-{yes}"
+    chat(sid, "I want hot milo")
+    r = chat(sid, "hot coffee price")
+    assert "Would you like to order it?" in r["reply"]["en"]
+    r = chat(sid, yes)
+    assert r["state"]["order"]["name"] == "Hot Kopi"
+    assert r["state"]["status"] != "AWAITING_PAYMENT"
+
+
+def test_yes_after_price_offer_without_an_order():
+    chat("offer-empty", "hot coffee price")
+    assert chat("offer-empty", "yes")["state"]["order"]["name"] == "Hot Kopi"
+
+
+def test_no_after_price_offer_keeps_current_order():
+    chat("offer-no", "I want hot milo")
+    chat("offer-no", "hot coffee price")
+    r = chat("offer-no", "no")
+    assert r["state"]["order"]["name"] == "Hot Milo"
+    assert "stays as Hot Milo" in r["reply"]["en"]
+
+
+def test_offer_is_only_valid_for_the_next_message():
+    chat("offer-once", "I want hot milo")
+    chat("offer-once", "hot coffee price")
+    chat("offer-once", "nak kurang manis")
+    r = chat("offer-once", "ok")
+    assert r["state"]["order"]["family"] == "milo"      # the old offer is gone; "ok" now means pay
+    assert r["state"]["status"] == "AWAITING_PAYMENT"
+
+
+@pytest.mark.parametrize("text,name", [
+    ("ice milo price", "Iced Milo"), ("iced kopi price", "Iced Kopi"), ("milo peng price", "Iced Milo"),
+    ("price of cold milo", "Iced Milo"), ("hot milo price", "Hot Milo"),
+])
+def test_price_question_keeps_the_temperature(text, name):
+    assert chat(f"price-{text}", text)["reply"]["en"].startswith(name)
