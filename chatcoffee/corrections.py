@@ -13,9 +13,6 @@ Flow
    NLP_Datasets/approved_aliases.json (loaded by the backend at start-up).
 4. The models are retrained in the notebook and the new .joblib files replace
    the old ones.
-
-Privacy safeguards: records are stored only with explicit consent, carry no
-session id or IP address, and e-mail addresses / phone numbers are masked.
 """
 
 from __future__ import annotations
