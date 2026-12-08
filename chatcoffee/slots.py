@@ -76,7 +76,7 @@ def extract_slots(text: str) -> Dict[str, str]:
         slots["temp_detail"] = "Hot"
     elif ("冰" in text_no_weather or "冻" in text_no_weather or "凍" in text_no_weather or "冷" in text_no_weather
           or re.search(r"\bikat\s+tepi\b", t_low)
-          or (re.search(r"\b(?:peng|ping|ice|iced|ais|sejuk|dingin|cold)\b", t_no_weather) and not re.search(r"\b(?:price|pricing)\b", t_low))):
+          or re.search(r"\b(?:peng|ping|ice|iced|ais|sejuk|dingin|cold)\b", t_no_weather)):
         slots["temperature"] = "Iced"
 
     if ("去冰" in text or "走冰" in text or "无冰" in text or

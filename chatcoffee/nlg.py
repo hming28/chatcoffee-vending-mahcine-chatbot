@@ -151,6 +151,16 @@ T: Dict[str, Text] = {
         "ms": "{name} berharga RM {price}.",
         "zh": "{name} 的价格是 RM {price}。",
     },
+    "offer_declined": {
+        "en": "No problem. What would you like to drink?",
+        "ms": "Tak apa. Nak minum apa?",
+        "zh": "没问题。请问想喝什么？",
+    },
+    "offer_declined_keep": {
+        "en": "No problem, your order stays as {name}. Say \"ok\" when you are ready to pay.",
+        "ms": "Tak apa, pesanan anda kekal {name}. Sebut \"ok\" bila sedia untuk bayar.",
+        "zh": "没问题，您的订单仍是 {name}。准备好付款时请说“好”。",
+    },
     "price_item_offer": {
         "en": "{name} is RM {price}. Would you like to order it?",
         "ms": "{name} berharga RM {price}. Nak pesan?",

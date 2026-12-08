@@ -182,7 +182,7 @@ def new_state() -> dict:
             "payment": {"status": "unpaid", "method": None, "paid_at": None},
             "prep": {"started_at": None, "duration_s": config.PREPARATION_SECONDS},
             "explicit_slots": [], "asked_slots": [],
-            "last_reco": None, "last_item_id": None, "aliases": {}, "turn": 0}
+            "last_reco": None, "last_item_id": None, "offer_item_id": None, "aliases": {}, "turn": 0}
 
 
 def now_ms() -> int:
@@ -269,6 +269,8 @@ def sanitize_state(raw: Optional[dict]) -> dict:
                                "lactose_free", "low_sugar", "low_calorie", "low_caffeine", "gluten_free", "reco_mode")}
     if raw.get("last_item_id") in KB.by_id:
         state["last_item_id"] = raw["last_item_id"]
+    if raw.get("offer_item_id") in KB.by_id:
+        state["offer_item_id"] = raw["offer_item_id"]
     if isinstance(raw.get("aliases"), dict):
         state["aliases"] = {str(k)[:40]: str(v)[:60] for k, v in list(raw["aliases"].items())[:20]}
     state["turn"] = int(raw.get("turn") or 0) if str(raw.get("turn") or "0").isdigit() else 0
@@ -981,6 +983,35 @@ def _handle_recommend(t: Turn) -> None:
     t.ui_action = {"type": "show_recommendations", "filter": flt, "items": items, "page": 1}
 
 
+_PLAIN_NO = re.compile(
+    r"(?:no|nope|nah|no thanks|no thank you|not now|tak|tidak|tak nak|taknak|tidak mahu|tak mahu|tak payah|"
+    r"x nak|xnak|xpayah|tak apa|takpe|tak pe|不要|不用|不了|不用了|算了)(?:\s+(?:thanks|thank you|lah|la|je|terima kasih|谢谢))?[.!。！]*"
+)
+
+
+def _is_plain_no(a: dict) -> bool:
+    return bool(_PLAIN_NO.fullmatch(a["norm"].strip().lower()) or _PLAIN_NO.fullmatch(a["raw"].strip().lower()))
+
+
+def _accept_offer(t: Turn, row: dict) -> None:
+    """The customer said yes to "<drink> is RM x. Would you like to order it?": order exactly that drink
+    (one drink per order, so it replaces the current one)."""
+    st = t.state
+    had_order = bool(st["order"].get("family"))
+    qty = st["order"].get("quantity", 1) if st["order"].get("family") == row["family"] else 1
+    st["order"] = empty_order()
+    st["explicit_slots"] = ["base_drink", "temperature", "milk_type", "sweetness_level"]
+    st["asked_slots"] = []
+    st["order"].update(family=row["family"], temperature=row["temperature"], milk_type=row["milk_type"],
+                       sweetness_level=row["sweetness_level"], quantity=qty)
+    st["last_item_id"] = row["drink_id"]
+    refresh_order(st)
+    update_status(st)
+    t.say("order_updated" if had_order else "order_summary", **order_params(st["order"], st))
+    _mark_asked(st, st.get("pending_slot"))
+    t.ui_action = {"type": "show_detail"}
+
+
 def _handle_price(t: Turn) -> None:
     st = t.state
     asks_order = bool(re.search(r"\b(?:my\s+order|total|jumlah|order\s+saya|pesanan\s+saya)\b|总共|合计|我的订单",
@@ -998,6 +1029,8 @@ def _handle_price(t: Turn) -> None:
         return
     st["last_item_id"] = item["drink_id"]
     is_current = st["order"].get("item_id") == item["drink_id"]
+    if not is_current:
+        st["offer_item_id"] = item["drink_id"]   # "Would you like to order it?" -> a "yes" orders THIS drink
     t.say("price_item" if is_current else "price_item_offer", name=item["drink_name"], price=nlg.money(item["price_rm"]))
 
 
@@ -1121,6 +1154,9 @@ def _handle_availability(t: Turn) -> None:
         items = [KB.to_card(r) for r in sorted(fam.rows, key=lambda r: (r["temperature"], r["price_rm"]))
                  if r["sweetness_level"] == "Normal" or len(fam.rows) <= 3] or items
         t.state["last_item_id"] = fam.default_row()["drink_id"]
+        temp = a["slots"].get("temperature")
+        offered = fam.default_row(temp if temp in fam.options["temperature"] else None)
+        t.state["offer_item_id"] = offered["drink_id"]
         t.say("price_item_offer", name=fam.name, price=nlg.money(fam.min_price()))
         t.ui_action = {"type": "show_recommendations", "filter": {**flt, "family": fam.key}, "items": items, "page": 1}
     else:
@@ -1263,7 +1299,20 @@ def handle_message(utterance: str, state: dict, algorithm: Optional[str] = None,
         t.say("sorry_prefix")
 
     locked = is_locked(state)
-    if intent in ("order_drink", "modify_order") and locked:
+    # A price offer ("... Would you like to order it?") is answered only by the very next message.
+    offer_row = KB.by_id.get(state.pop("offer_item_id", None) or "")
+    handled = False
+    if offer_row and not locked and state["status"] != "AWAITING_PAYMENT":
+        if intent == "order_confirm":
+            _accept_offer(t, offer_row)
+            intent, source, handled = "order_drink", "dialogue_state", True
+        elif _is_plain_no(a):
+            current = state["order"].get("name")
+            t.say("offer_declined_keep" if current else "offer_declined", name=current or "")
+            intent, source, handled = "decline_offer", "dialogue_state", True
+    if handled:
+        pass
+    elif intent in ("order_drink", "modify_order") and locked:
         t.say("already_paid")
         t.ui_action = {"type": "show_preparation"}
     elif intent == "order_drink":
