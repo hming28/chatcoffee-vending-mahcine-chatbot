@@ -1,18 +1,4 @@
-"""Coffee knowledge base (KB) built on NLP_Datasets/unified_coffee_kb.csv.
-
-Every answer about prices, ingredients, caffeine, sugar, allergens and available
-customisations is read from this file. Nothing is invented: when a field is
-missing the functions return None and the dialogue says so.
-
-Key ideas
----------
-* Family  - a drink "type" shared by its variants. "Kopi O Peng Siew Dai" and
-            "Kopi C" both belong to the family "Kopi". Families are derived
-            automatically from drink names by removing modifier words.
-* Variant - one KB row (fixed temperature, sweetness and milk, fixed price).
-* resolve_variant() maps a customer's requested customisation onto the closest
-  real KB row and reports which requested options are not available.
-"""
+"""Coffee knowledge base (KB) built on NLP_Datasets/unified_coffee_kb.csv."""
 
 from __future__ import annotations
 
