@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-12-08T05:01:05+00:00",
+  "trained_at": "2026-12-09T16:08:36+00:00",
   "best_model_by_validation": "linear_svm",
   "partitions": {
     "train": 2636,
