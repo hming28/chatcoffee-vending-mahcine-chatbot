@@ -9,10 +9,6 @@ Pipeline used for BOTH training (notebook) and live inference (backend):
                                   ambiguous tokens (e.g. "x" = "tidak" only in a Malay sentence)
       -> normalise_for_model()    + space-separated CJK characters for the TF-IDF word analyser
 
-Only the "shortforms" section of shortform-dict.json is used for replacement.
-The "slang_positive" / "slang_negative" sections are sentiment lexicons
-(see sentiment.py) - they are NOT used to rewrite text, because doing so
-turned ordinary English words such as "cool", "sweet" or "nice" into Malay.
 """
 
 from __future__ import annotations
