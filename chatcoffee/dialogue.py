@@ -547,6 +547,10 @@ def decide_intent(a: dict, state: dict) -> Tuple[str, str]:
             return "payment_query", "guard"
     if state["status"] == "AWAITING_PAYMENT" and (cues["confirm"] or cues["pay_nav"]) and not cues["question"]:
         return "confirm_payment", "context"
+    # A message that is ONLY a confirmation ("ok", "yes", "proceed", "好") answers the kiosk's last question
+    # when there is an order or a price offer to confirm; the classifier may read a bare "好" as a greeting.
+    if cues["confirm"] and not cues["question"] and (state["order"].get("family") or state.get("offer_item_id")):
+        return "order_confirm", "context"
     if cues["status"] and state["status"] == "PREPARING":
         return "prep_status", "guard"
     if cues["cancel"] and (has_drink or has_attr) and state["order"].get("family"):
