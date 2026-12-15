@@ -147,3 +147,19 @@ python scripts/review_corrections.py          # approve / reject interactively
 * Payment and coffee preparation are **simulated** (no payment gateway, no machine hardware).
 * Voice replies use Microsoft Edge-TTS (needs internet) with the browser voice as fallback.
 * Licence: MIT (see `LICENSE`). Dataset licences: `docs/DATASET_PROVENANCE.md`.
+
+
+## Dataset
+coffee-rojak.csv
+https://huggingface.co/datasets/HorizonMars/malaysian-coffee-ordering-nlu
+
+
+shortform-dict.json
+https://github.com/ZafranYusof/malaysia-manglish-nlp
+https://github.com/huseinzol05/Malaya
+
+
+unified_coffee_kb.csv
+https://www.kaggle.com/datasets/starbucks/starbucks-menu
+https://github.com/alvations/kopitiam
+
